@@ -2,7 +2,7 @@
 
 <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="96" height="96" alt="Doble Parsi" />
 
-# دوبله پارسی — Doble Parsi V1.1.0
+# دوبله پارسی — Doble Parsi V1.2.0
 
 **دوبلهٔ زندهٔ هر صدایی که روی گوشی پخش می‌شود، با هوش مصنوعی + خروجی صوتی و زیرنویس**
 _AI live dubbing for any audio playing on your Android phone, with audio and subtitle output_
@@ -43,7 +43,7 @@ Download/Doble Parsi/<نام ویدئو>/
 
 | فایل | برای چه گوشی‌ای |
 |---|---|
-| `DobleParsi-1.1.0-universal.apk` | همهٔ گوشی‌های اندروید ۱۰ و بالاتر (هر معماری: arm64-v8a، armeabi-v7a، x86_64) |
+| `DobleParsi-1.2.0-universal.apk` | همهٔ گوشی‌های اندروید ۱۰ و بالاتر (هر معماری: arm64-v8a، armeabi-v7a، x86_64) |
 
 > **چرا دیگر سه فایل نیست؟** در ریلیزهای قبلی هر سه APK دقیقاً ۴۱٫۸ مگابایت بودند.
 > دلیلش باگ نبود، بی‌فایده بودن تفکیک ABI بود: این اپ **هیچ کتابخانهٔ بومی (`.so`)**
@@ -160,21 +160,21 @@ Download/Doble Parsi/<نام ویدئو>/
 - **اندروید ۱۰ (API 29) و بالاتر**؛ پایین‌تر از آن API ضبط صدای پخش‌شده وجود ندارد.
 - فقط صداهایی با usage از نوع `MEDIA` / `GAME` / `UNKNOWN` قابل ضبط‌اند. **تماس صوتی و تصویری** (تلگرام، واتساپ) از نوع `VOICE_COMMUNICATION` است و سیستم اجازهٔ ضبطش را نمی‌دهد.
 - اپ‌هایی که `ALLOW_CAPTURE_BY_NONE` می‌گذارند (نتفلیکس و بعضی اپ‌های DRM) از ضبط بیرون می‌مانند؛ تصمیم سیستم است، نه محدودیت این اپ.
-- کم‌کردن صدای اصلی با «audio focus» انجام می‌شود؛ در اندروید یک اپ نمی‌تواند مستقیم روی گین اپ دیگر دست بزند.
+- یک اپ اندرویدی نمی‌تواند مستقیم روی گین اپ دیگر دست بزند؛ برای همین قطع صدای اصلی با **ولوم رسانهٔ گوشی** انجام می‌شود و دوبله روی کانال جداگانه پخش می‌شود: روی بلندگو کانال هشدار، و با هندزفری/هدفون/بلوتوث کانال صوتی مکالمه که **فقط** به همان هدفون فرستاده می‌شود. ولوم هر خروجی جدا نگه داشته و در پایان برگردانده می‌شود.
 - خروجی صوتی `m4a/AAC` است نه MP3: انکودر سخت‌افزاری اندروید AAC است و لازم نیست انکودر wasm همراه اپ حمل شود.
 
 ### ساخت APK با گیت‌هاب (بدون نصب هیچ چیزی روی سیستم)
 ```bash
 git init
 git add .
-git commit -m "Doble Parsi for Android 1.1.0"
+git commit -m "Doble Parsi for Android 1.2.0"
 git branch -M main
 git remote add origin https://github.com/<user>/<repo>.git
 git push -u origin main
 ```
 تب **Actions** خودش شروع می‌کند (`.github/workflows/android.yml`) و بعد از حدود ۵ دقیقه:
 - APK یونیورسال در **Actions → آخرین ران → Artifacts**
-- و ریلیز **Doble Parsi V1.1.0** با همان APK و فایل `SHA256SUMS.txt` در **Releases**
+- و ریلیز **Doble Parsi V1.2.0** با همان APK و فایل `SHA256SUMS.txt` در **Releases**
 - در خلاصهٔ همان ران، **حجم APK** و **تعداد کتابخانه‌های بومی داخل آن** چاپ می‌شود (صفر)،
   که همان دلیل برابر بودن حجم سه فایل قبلی است.
 
@@ -223,7 +223,7 @@ base64 -w0 release.keystore > keystore.b64   # محتوای این فایل = KE
 
 **۴) بررسی دستی امضا:**
 ```bash
-apksigner verify --print-certs DobleParsi-1.1.0-universal.apk
+apksigner verify --print-certs DobleParsi-1.2.0-universal.apk
 keytool -list -v -keystore release.keystore -alias dobleparsi   # مقایسهٔ SHA-256
 ```
 
@@ -244,6 +244,8 @@ keytool -list -v -keystore release.keystore -alias dobleparsi   # مقایسهٔ
 | سرویس‌های صادرشده | `DubService` با `exported=false`. `MediaTitleService` طبق الزام سیستم `exported=true` است اما با `BIND_NOTIFICATION_LISTENER_SERVICE` قفل شده، پس فقط خود سیستم می‌تواند به آن bind کند. |
 | قطع کار پس‌زمینه | همهٔ کارها به یک `foregroundService` با اعلان دائمی وصل است؛ بعد از پایان جلسه، وِیک‌لاک آزاد و اعلان حذف می‌شود. |
 | امضا | v1+v2+v3 با کیستور خودت (بخش بالا)؛ چک‌سام SHA-256 فایل APK در ریلیز منتشر می‌شود. |
+| مسیر صدای دوبله | با هندزفری، هدفون، USB-C یا بلوتوث، دوبله با `setPreferredDevice` فقط به همان دستگاه فرستاده می‌شود و از بلندگوی گوشی پخش نمی‌شود؛ پخش دوبله با `ALLOW_CAPTURE_BY_NONE` از ضبط دوباره مستثناست. |
+| بازگرداندن ولوم | ولوم رسانه، هشدار و مکالمهٔ هر خروجی جدا ذخیره می‌شود؛ هر مقداری که هنگام پایان جلسه برنگشته باشد (مثلاً هدفونی که وسط کار جدا شد یا کرش)، با وصل شدن دوبارهٔ همان خروجی یا باز شدن اپ برگردانده می‌شود. اپ هیچ اجازهٔ تازه‌ای نگرفته است. |
 
 ### ساختار پروژه
 ```
@@ -254,7 +256,8 @@ app/src/main/java/com/qwaicode/dobleparsi/
 ├── core/                      Settings, Languages, Output (نام‌گذاری), Loc (زبان),
 │                              TokenUsage (مانیتور توکن), Credits (کپی‌رایت)
 ├── net/GeminiLiveClient.kt    وب‌سوکت Gemini Live
-├── audio/                     Pcm, SincResampler, DubPlayer, PlaybackCapture, DuckController
+├── audio/                     Pcm, SincResampler, DubPlayer, PlaybackCapture, DuckController,
+│                              OriginalVolume (ولوم هر خروجی), AudioRoute (تشخیص هندزفری)
 ├── captions/CaptionTrack.kt   ساخت SRT/VTT
 ├── record/AacRecorder.kt      انکودر AAC + مکسر m4a
 ├── media/MediaTitleService.kt خواندن نام ویدئو از MediaSession
@@ -275,7 +278,15 @@ app/src/main/java/com/qwaicode/dobleparsi/
 | `src/filenames.js` | `core/Output.kt` (پاک‌سازی عنوان + مسیر MediaStore) |
 | `src/i18n.js` | `values*/strings.xml` + `core/Loc.kt` |
 | MP3 با wasm LAME | AAC با `MediaCodec` |
-| ducking با gain node | audio focus `GAIN_TRANSIENT_MAY_DUCK` |
+| `originalMonitorGain` (قطع صدای اصلی) | ولوم رسانه + دوبله روی کانال جدا، مسیردهی صریح به هدفون (`audio/AudioRoute.kt`) |
+
+### تغییرات نسخهٔ ۱.۲.۰
+- **صدای دوبله با هندزفری فقط از هندزفری پخش می‌شود.** در نسخهٔ ۱.۱.۰ دوبله روی کانال «هشدار» اندروید پخش می‌شد و اندروید این کانال را همیشه هم به بلندگوی گوشی و هم به هدفون می‌فرستد؛ برای همین با هندزفری، دوبله از بلندگوی گوشی هم شنیده می‌شد و داخل هدفون هم تا سطح صدای رسانه (که قطع شده بود) کم می‌شد. حالا وقتی هندزفری سیمی، هدفون، USB-C، بلوتوث یا سمعک وصل است، دوبله روی کانال صوتی جداگانه و با مسیردهی صریح (`setPreferredDevice`) **فقط** به همان دستگاه فرستاده می‌شود و از بلندگوی گوشی هیچ صدایی بیرون نمی‌آید. بلندی دوبله در هدفون با همان سطح ولوم رسانه‌ای که کاربر برای هدفون داشت تنظیم می‌شود.
+- **وصل یا جدا کردن هندزفری وسط دوبله.** مسیر دوبله همان لحظه و بدون قطع جلسه به خروجی تازه منتقل می‌شود و صدای اصلی روی خروجی تازه هم قطع می‌ماند. قبلاً چون اندروید برای هر خروجی ولوم جدا دارد، با زدن هندزفری وسط جلسه صدای اصلی دوباره با ولوم کامل شنیده می‌شد.
+- **ولوم گوشی هیچ‌وقت قطع نمی‌ماند.** ولوم رسانه، هشدار و مکالمهٔ هر خروجی جداگانه ذخیره و در پایان برگردانده می‌شود؛ مقداری که فوراً قابل برگرداندن نباشد (هدفونی که وسط کار جدا شد، یا بسته شدن ناگهانی اپ) با وصل شدن دوبارهٔ همان خروجی یا باز شدن اپ برگردانده می‌شود.
+- **زیرنویس فارسی در PotPlayer، VLC و MX Player درست نمایش داده می‌شود.** هر سطر راست‌به‌چپ در فایل SRT/VTT با نشانه‌های جهت یونیکد (`RLM + RLE … PDF + RLM`) نوشته می‌شود، کلمه‌های انگلیسی داخلش `LRE … PDF` می‌گیرند و فایل با BOM یونیکد شروع می‌شود.
+- **زمان‌بندی زیرنویس روی گوشی فارسی خراب نمی‌شود.** زمان‌ها با تنظیم زبان دستگاه قالب‌بندی می‌شدند و روی گوشی فارسی/عربی به‌صورت «۰۰:۰۰:۰۱,۵۰۰» نوشته می‌شدند که پخش‌کننده‌ها نمی‌خوانند؛ حالا همیشه با رقم لاتین نوشته می‌شوند.
+- امضای APK تغییر نکرده است، پس نسخهٔ جدید روی نسخهٔ قبلی نصب می‌شود. شمارهٔ نسخه: **۱.۲.۰** (versionCode 10200).
 
 ### تغییرات نسخهٔ ۱.۱.۰
 - **رابط کاربری کامل بازطراحی شد**: دارک سورمه‌ای حرفه‌ای، گرادیان برند از روی آیکون اپ، کارت‌بندی، سوییچ‌های واضح، و رنگ صریح روی هر متن (باگ «متن‌های مشکی و نامرئی» ریشه‌ای حل شد).
@@ -329,7 +340,7 @@ Grab the APK from **[Releases](../../releases/latest)**. There is **one file**:
 
 | File | For |
 |---|---|
-| `DobleParsi-1.1.0-universal.apk` | every Android 10+ phone, any ABI (arm64-v8a, armeabi-v7a, x86_64) |
+| `DobleParsi-1.2.0-universal.apk` | every Android 10+ phone, any ABI (arm64-v8a, armeabi-v7a, x86_64) |
 
 > **Why not three files any more?** In the earlier release all three APKs were
 > exactly 41.8 MB. That was not a packaging bug, the ABI splits were simply
@@ -449,12 +460,12 @@ normally open the app first and start the video after.
 - **Android 10 (API 29)+**; the playback capture API does not exist below that.
 - Only `MEDIA` / `GAME` / `UNKNOWN` usage can be captured. **Voice and video calls** are `VOICE_COMMUNICATION` and the OS refuses to capture them.
 - Apps that opt out with `ALLOW_CAPTURE_BY_NONE` (Netflix, some DRM apps) cannot be captured. OS decision, not an app limit.
-- Ducking uses audio focus; on Android one app cannot touch another app's gain directly.
+- One Android app cannot touch another app's gain, so muting the original uses the **phone's media volume** and the dub plays on a separate stream: the alarm stream on the speaker, and with earphones / a headset / Bluetooth the voice stream routed **only** to that device. Each output's volume is tracked separately and restored afterwards.
 - Audio output is `m4a/AAC`, not MP3: the platform encoder is AAC, so no wasm encoder ships with the app.
 
 ### Build with GitHub Actions
 Push the repo; `.github/workflows/android.yml` builds the release APK on every push,
-uploads it as an artifact and publishes the **Doble Parsi V1.1.0** release with
+uploads it as an artifact and publishes the **Doble Parsi V1.2.0** release with
 `SHA256SUMS.txt`. The run summary also prints the APK size and how many native
 libraries it contains (zero) - the reason the previous three APKs weighed the same.
 Nothing needs to be installed locally.
@@ -481,7 +492,7 @@ automatically and falls back to the debug key only when no keystore exists.
 3. CI builds: `base64 -w0 release.keystore` and store it as the `KEYSTORE_BASE64`
 secret, plus `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. Every build is then
 signed with the same identity, so updates install over the previous version.
-4. Verify: `apksigner verify --print-certs DobleParsi-1.1.0-universal.apk` (the
+4. Verify: `apksigner verify --print-certs DobleParsi-1.2.0-universal.apk` (the
 workflow prints this too).
 
 ### Security audit
@@ -501,6 +512,16 @@ workflow prints this too).
 | Exported components | `DubService` is `exported=false`; `MediaTitleService` must be exported but is locked behind `BIND_NOTIFICATION_LISTENER_SERVICE`, so only the system can bind. |
 | Background work | everything is tied to one foreground service with a visible notification; the wake lock is released and the notification removed as soon as the session ends. |
 | Signing | v1+v2+v3 with your own keystore; the APK's SHA-256 checksum is published with the release. |
+| Dub audio route | With earphones, a headset, USB-C or Bluetooth connected, the dub is sent with `setPreferredDevice` to that device only and never to the phone speaker; dub playback stays `ALLOW_CAPTURE_BY_NONE` so it is never re-captured. |
+| Volume restore | Media, alarm and voice volumes are saved per output; anything not restored when the session ends (earphones unplugged mid-session, a crash) is restored when that output is active again or the app starts. No new permission was added. |
+
+### What's in 1.2.0
+- **With earphones in, the dub plays only in the earphones.** In 1.1.0 the dub played on Android's alarm stream, which the system always duplicates to the loudspeaker *and* the headset, so the dub leaked out of the phone speaker and inside the earphones it was attenuated down to the (muted) media level. Now, whenever wired earphones, headphones, USB-C earbuds, Bluetooth (A2DP / LE audio) or a hearing aid is connected, the dub plays on a separate voice stream routed explicitly (`setPreferredDevice`) to that device **only**; nothing comes out of the phone speaker. The dub loudness in the earphones follows the media level the user had for that device.
+- **Plugging earphones in or out mid-session.** The dub moves to the new output instantly without stopping the session, and the original stays muted there too. Before, because Android keeps a separate volume per output, plugging earphones in mid-session brought the original back at full volume.
+- **The phone is never left muted.** Media, alarm and voice volumes are saved per output and restored at the end; anything that cannot be restored right away (earphones unplugged mid-session, the app killed) is restored as soon as that output is active again or the app starts.
+- **Persian subtitles display correctly in PotPlayer, VLC and MX Player.** Every right-to-left line in a saved SRT/VTT is written with Unicode direction marks (`RLM + RLE … PDF + RLM`), Latin words inside it get `LRE … PDF`, and the file starts with a UTF-8 BOM.
+- **Subtitle timestamps no longer break on a Persian phone.** They were formatted with the device locale and came out as "۰۰:۰۰:۰۱,۵۰۰" on Persian/Arabic devices, which players cannot read; they are always ASCII now.
+- The signing key is unchanged, so the new APK installs over the previous one. Version: **1.2.0** (versionCode 10200).
 
 ### What's in 1.1.0
 - **UI rebuilt**: professional navy dark theme, brand gradient taken from the app icon, card layout, explicit colour on every text (the "black, invisible text" bug is gone at the root).

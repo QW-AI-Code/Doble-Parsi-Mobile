@@ -1,6 +1,6 @@
 <div align="center">
 
-# دوبله پارسی — Doble Parsi V1.1.0
+# دوبله پارسی — Doble Parsi V1.2.0
 
 **دوبلهٔ زندهٔ صدای گوشی با هوش مصنوعی، با خروجی صوتی و زیرنویس هم‌نام ویدئو**
 
@@ -20,11 +20,24 @@ Android 10+ (API 29) · فارسی / English · ساخته‌شده توسط [QW
 
 | فایل | برای چه |
 |---|---|
-| `DobleParsi-1.1.0-universal.apk` | همهٔ گوشی‌های اندروید ۱۰ و بالاتر، با هر معماری (arm64-v8a، armeabi-v7a، x86_64) |
+| `DobleParsi-1.2.0-universal.apk` | همهٔ گوشی‌های اندروید ۱۰ و بالاتر، با هر معماری (arm64-v8a، armeabi-v7a، x86_64) |
 
 فقط یک APK منتشر می‌شود، چون این اپ هیچ کتابخانهٔ بومی (`.so`) ندارد و تفکیک بر اساس معماری چیزی برای جدا کردن نداشت. چک‌سام‌ها در `SHA256SUMS.txt` همین ریلیز هستند.
 
-### تازه‌های نسخهٔ ۱.۱.۰
+### تازه‌های نسخهٔ ۱.۲.۰
+
+| # | مشکل | راه‌حل |
+|---|---|---|
+| ۱ | با هندزفری، صدای دوبله از بلندگوی گوشی پخش می‌شد و در هندزفری صدای اصلی و دوبله با هم شنیده می‌شد | دوبله با هندزفری روی کانال صوتی جداگانه و با مسیردهی صریح **فقط** به هندزفری فرستاده می‌شود؛ از بلندگوی گوشی صدایی بیرون نمی‌آید و صدای اصلی روی هندزفری هم واقعاً قطع می‌شود |
+| ۲ | با زدن یا جدا کردن هندزفری وسط دوبله، صدای اصلی دوباره با ولوم کامل برمی‌گشت | مسیر دوبله و قطع صدای اصلی همان لحظه به خروجی تازه منتقل می‌شود، بدون قطع جلسه |
+| ۳ | ممکن بود ولوم یکی از خروجی‌ها بعد از دوبله صفر بماند | ولوم هر خروجی جدا ذخیره و برگردانده می‌شود، حتی بعد از جدا شدن هدفون وسط کار یا بسته شدن ناگهانی اپ |
+| ۴ | زیرنویس فارسی در PotPlayer و پخش‌کننده‌های دیگر به‌هم‌ریخته نمایش داده می‌شد | هر سطر راست‌به‌چپ با نشانه‌های جهت یونیکد و فایل با BOM یونیکد نوشته می‌شود |
+| ۵ | روی گوشی با زبان فارسی، زمان‌های زیرنویس با رقم فارسی نوشته می‌شدند و فایل خوانده نمی‌شد | زمان‌ها همیشه با رقم لاتین نوشته می‌شوند |
+
+- **جزئیات رفع مشکل هندزفری:** در نسخهٔ ۱.۱.۰ دوبله روی کانال «هشدار» اندروید پخش می‌شد تا با صفر شدن ولوم رسانه ساکت نشود؛ اما اندروید کانال هشدار را همیشه هم به بلندگو و هم به هدفون می‌فرستد و داخل هدفون آن را تا سطح صدای رسانه پایین می‌آورد. حالا اپ هندزفری سیمی، هدفون، USB-C، بلوتوث و سمعک را تشخیص می‌دهد و دوبله را با `setPreferredDevice` فقط به همان دستگاه می‌فرستد. بلندی دوبله در هدفون با همان سطح ولوم رسانه‌ای که برای هدفون داشتی تنظیم می‌شود و با اسلایدر «صدای دوبله» قابل تغییر است.
+- **امضای APK تغییر نکرده است**؛ نسخهٔ ۱.۲.۰ روی نسخهٔ قبلی نصب می‌شود و تنظیمات و کلید API سر جایشان می‌مانند. versionCode: `10200`.
+
+### قابلیت‌های نسخهٔ ۱.۱.۰ که همچنان هست
 
 - **قطع واقعی صدای اصلی ویدئو:** مشکل اصلی این بود که صدای اصلی با «ducking» کم یا قطع نمی‌شد و دوبله درست شنیده نمی‌شد. حالا دکمهٔ قطع، ولوم رسانهٔ گوشی را واقعاً صفر می‌کند و صدای دوبله روی یک کانال جدا پخش می‌شود تا همراه صدای اصلی ساکت نشود. با پایان دوبله، ولوم به حالت قبلی برمی‌گردد.
 - **فقط دو دکمهٔ کنترل صدا، مثل افزونهٔ کروم:** در بخش «خروجی‌ها» یک دکمه برای قطع/وصل صدای اصلی ویدئو و یک دکمه برای قطع/وصل صدای دوبله وجود دارد. هر دو وسط جلسه هم فوراً اثر می‌کنند.
@@ -55,7 +68,7 @@ Android 10+ (API 29) · فارسی / English · ساخته‌شده توسط [QW
 | نمایش روی برنامه‌های دیگر (اختیاری) | دکمهٔ شناور |
 | دسترسی اعلان‌ها (اختیاری) | خواندن نام ویدئو برای نام‌گذاری فایل‌ها |
 
-### قابلیت‌های نسخهٔ ۱.۰.۰ که همچنان هست
+### قابلیت‌های نسخهٔ ۱.۰.۰
 
 - **دکمهٔ شناور حرفه‌ای** با حلقهٔ گرادیان، تایمر ضبط دوبله (دقیقه:ثانیه) و پنج میله که با بلندی واقعی صدای دوبله حرکت می‌کنند. بعد از پایان دوبله سرِ جایش می‌ماند و لمس طولانی آن را تا شروع بعدی حذف می‌کند.
 - **تنظیمات دکمه:** ماندن بعد از پایان، نمایش تایمر، کم‌رنگ شدن، جمع شدن در لبهٔ صفحه، جابه‌جایی خودکار به نزدیک‌ترین لبه، حالت هوشمند و اندازهٔ دکمه.
@@ -67,7 +80,7 @@ Android 10+ (API 29) · فارسی / English · ساخته‌شده توسط [QW
 
 ### محدودیت‌ها
 
-اندروید ۱۰ و بالاتر. تماس صوتی/تصویری (`VOICE_COMMUNICATION`) و اپ‌های DRM مثل نتفلیکس طبق تصمیم سیستم قابل ضبط نیستند. خروجی صوتی `m4a/AAC` است. قطع صدای اصلی از ولوم رسانهٔ گوشی استفاده می‌کند؛ هنگام دوبله ولوم رسانه را دستی تغییر ندهید.
+اندروید ۱۰ و بالاتر. تماس صوتی/تصویری (`VOICE_COMMUNICATION`) و اپ‌های DRM مثل نتفلیکس طبق تصمیم سیستم قابل ضبط نیستند. خروجی صوتی `m4a/AAC` است. قطع صدای اصلی از ولوم رسانهٔ گوشی استفاده می‌کند؛ هنگام دوبله ولوم رسانه را دستی تغییر ندهید. وصل و جدا کردن هندزفری وسط دوبله مشکلی ندارد.
 
 ### امنیت
 
@@ -83,11 +96,24 @@ Android 10+ (API 29) · فارسی / English · ساخته‌شده توسط [QW
 
 | File | For |
 |---|---|
-| `DobleParsi-1.1.0-universal.apk` | every Android 10+ phone, any ABI (arm64-v8a, armeabi-v7a, x86_64) |
+| `DobleParsi-1.2.0-universal.apk` | every Android 10+ phone, any ABI (arm64-v8a, armeabi-v7a, x86_64) |
 
 Only one APK is published, because the app ships no native libraries (`.so`) and ABI splits had nothing to strip. Checksums are in `SHA256SUMS.txt` of this release.
 
-### New in 1.1.0
+### New in 1.2.0
+
+| # | Problem | Fix |
+|---|---|---|
+| 1 | With earphones in, the dub came out of the phone speaker, and the earphones played the original and the dub together | With earphones the dub plays on a separate voice stream routed explicitly to the earphones **only**; nothing comes out of the phone speaker and the original is really muted in the earphones too |
+| 2 | Plugging earphones in or out mid-session brought the original back at full volume | The dub route and the original mute move to the new output instantly, without stopping the session |
+| 3 | One output could be left at volume 0 after dubbing | Every output's volume is saved and restored, even after earphones are unplugged mid-session or the app is killed |
+| 4 | Persian subtitles were scrambled in PotPlayer and other players | Right-to-left lines are written with Unicode direction marks and the file starts with a UTF-8 BOM |
+| 5 | On a phone set to Persian, subtitle timestamps were written with Persian digits and the file could not be read | Timestamps always use ASCII digits |
+
+- **The earphone fix in detail:** in 1.1.0 the dub played on Android's alarm stream so that muting the media stream would not silence it, but Android always sends the alarm stream to the speaker *and* the headset and attenuates it inside the headset down to the media level. The app now detects wired earphones, headphones, USB-C, Bluetooth and hearing aids and sends the dub with `setPreferredDevice` to that device only. The dub loudness in the earphones follows the media level you had for them and can be changed with the *Dub voice* slider.
+- **The signing key is unchanged**, so 1.2.0 installs over the previous version and keeps your settings and API key. versionCode: `10200`.
+
+### Still here from 1.1.0
 
 - **Real mute of the original video sound:** the original used to stay audible because audio-focus ducking was ignored by most players, so the dub could not be heard properly. The mute button now sets the phone's media volume to 0, and the dub plays on its own stream so it is not silenced together with the original. Your volume is restored when dubbing ends.
 - **Only two volume buttons, like the Chrome extension:** the Outputs section has one button to mute/unmute the original video sound and one to mute/unmute the dub voice. Both take effect instantly, even mid-session.
@@ -118,7 +144,7 @@ Only one APK is published, because the app ships no native libraries (`.so`) and
 | Display over other apps (optional) | floating bubble |
 | Notification listener (optional) | reads the media title to name files |
 
-### Still here from 1.0.0
+### From 1.0.0
 
 - **Professional floating control** with a gradient ring, a dub timer (mm:ss) and five bars that move with the real dub loudness. It stays after a dub stops and a long press removes it until the next start.
 - **Bubble settings:** keep after a session, show the timer, idle fade, collapse into an edge tab, auto-move to the nearest edge, smart mode and bubble size.
@@ -130,7 +156,7 @@ Only one APK is published, because the app ships no native libraries (`.so`) and
 
 ### Limits
 
-Android 10+. Voice/video calls (`VOICE_COMMUNICATION`) and DRM apps such as Netflix cannot be captured — an OS decision. Audio output is `m4a/AAC`. Muting the original uses the phone's media volume, so avoid changing the media volume by hand while dubbing.
+Android 10+. Voice/video calls (`VOICE_COMMUNICATION`) and DRM apps such as Netflix cannot be captured — an OS decision. Audio output is `m4a/AAC`. Muting the original uses the phone's media volume, so avoid changing the media volume by hand while dubbing. Plugging earphones in or out mid-session is fine.
 
 ### Security
 

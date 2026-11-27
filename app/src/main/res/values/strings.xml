@@ -3,7 +3,7 @@
     <!-- Persian (default) -->
     <string name="app_name">دوبله پارسی</string>
     <string name="app_tagline">دوبلهٔ زندهٔ صدای گوشی با هوش مصنوعی</string>
-    <string name="app_version">نسخهٔ ۱.۱.۰</string>
+    <string name="app_version">نسخهٔ ۱.۲.۰</string>
 
     <string name="section_key">کلید دسترسی</string>
     <string name="section_engine">موتور دوبله</string>
@@ -116,7 +116,7 @@
     <string name="section_about">سازنده و کپی‌رایت</string>
     <string name="about_role">توسعه‌دهندهٔ دوبله پارسی · اپ اندروید و افزونهٔ کروم</string>
     <string name="about_rights">همهٔ حقوق محفوظ است.</string>
-    <string name="about_license">دوبله پارسی نسخهٔ ۱.۱.۰ · بدون تلمتری، بدون سرور واسط. کدها و ریلیزها در گیت‌هاب سازنده.</string>
+    <string name="about_license">دوبله پارسی نسخهٔ ۱.۲.۰ · بدون تلمتری، بدون سرور واسط. کدها و ریلیزها در گیت‌هاب سازنده.</string>
     <string name="about_star">ستاره در گیت‌هاب</string>
     <string name="about_open">صفحهٔ گیت‌هاب</string>
 
@@ -125,7 +125,7 @@
     <string name="unmute_original">وصل کردن صدای اصلی ویدئو</string>
     <string name="mute_dub">قطع صدای دوبله</string>
     <string name="unmute_dub">وصل کردن صدای دوبله</string>
-    <string name="mute_hint">صدای اصلی ویدئو واقعاً قطع می‌شود (ولوم رسانه صفر می‌شود) و دوبله جدا و واضح شنیده می‌شود. با پایان دوبله، ولوم به حالت قبل برمی‌گردد.</string>
+    <string name="mute_hint">صدای اصلی ویدئو واقعاً قطع می‌شود (ولوم رسانه صفر می‌شود) و دوبله جدا و واضح شنیده می‌شود. با وصل بودن هندزفری، هدفون یا بلوتوث، دوبله فقط از همان پخش می‌شود و از بلندگوی گوشی صدایی بیرون نمی‌آید. با پایان دوبله، ولوم به حالت قبل برمی‌گردد.</string>
     <string name="api_test">تست کلید و اتصال</string>
     <string name="api_testing">در حال بررسی…</string>
     <string name="api_ok">کلید سالم است و %1$s جواب داد (%2$d میلی‌ثانیه).</string>

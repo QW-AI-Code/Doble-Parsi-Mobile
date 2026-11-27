@@ -1,4 +1,4 @@
-# Doble Parsi V1.1.0 - release build
+# Doble Parsi V1.2.0 - release build
 # Copyright (c) 2026 QW-AI-Code - https://github.com/QW-AI-Code
 name: Build & release APK
 
@@ -13,11 +13,11 @@ permissions:
   contents: write
 
 env:
-  APP_VERSION: 1.1.0
+  APP_VERSION: 1.2.0
 
 jobs:
   build:
-    name: Doble Parsi V1.1.0 — release APK
+    name: Doble Parsi V1.2.0 — release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -121,8 +121,8 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      # One clean, versioned release: Doble Parsi V1.1.0.
-      - name: Publish release Doble Parsi V1.1.0
+      # One clean, versioned release: Doble Parsi V1.2.0.
+      - name: Publish release Doble Parsi V1.2.0
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:

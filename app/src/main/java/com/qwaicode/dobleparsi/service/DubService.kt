@@ -1,5 +1,5 @@
 /*
- * Doble Parsi V1.1.0 - live AI dubbing for Android
+ * Doble Parsi V1.2.0 - live AI dubbing for Android
  * Made in the open by QW-AI-Code
  *
  * Copyright (c) 2026 QW-AI-Code - https://github.com/QW-AI-Code
@@ -16,6 +16,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Resources
+import android.media.AudioDeviceCallback
+import android.media.AudioManager
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
@@ -28,6 +30,7 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.qwaicode.dobleparsi.MainActivity
 import com.qwaicode.dobleparsi.R
+import com.qwaicode.dobleparsi.audio.AudioRoute
 import com.qwaicode.dobleparsi.audio.DubPlayer
 import com.qwaicode.dobleparsi.audio.OriginalVolume
 import com.qwaicode.dobleparsi.audio.FloatRingBuffer
@@ -125,6 +128,7 @@ class DubService : Service() {
     private var player: DubPlayer? = null
     private var client: GeminiLiveClient? = null
     private var originalVolume: OriginalVolume? = null
+    private var routeWatcher: AudioDeviceCallback? = null
     private var bubble: OverlayBubble? = null
     private var recorder: AacRecorder? = null
     private var pendingAudio: Output.PendingFile? = null
@@ -304,17 +308,21 @@ class DubService : Service() {
             }
         )
         dubPlayer.setVolume(if (settings.livePlayback) settings.dubVolume else 0f)
-        dubPlayer.start()
+        // Earphones / headset / Bluetooth connected: the dub goes there and only there.
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val output = AudioRoute.personalOutput(audioManager)
+        dubPlayer.start(output)
         // 0 ms by default: the dub is heard the instant the model starts speaking.
         if (settings.dubSyncMs > 0) dubPlayer.pushSilence(settings.dubSyncMs)
         player = dubPlayer
 
-        // The dub plays on the alarm stream, so the original (media stream) can be
-        // muted for real without silencing the dub.
+        // The dub never plays on the media stream (alarm on the speaker, voice stream
+        // routed to the earphones), so the original can be muted for real.
         originalVolume = OriginalVolume(this).also {
-            it.engage()
+            it.engage(output)
             it.apply(settings.originalMuted, settings.originalVolume)
         }
+        watchRoute(audioManager)
 
         if (settings.saveAudio) {
             val pending = Output.createAudio(this, sessionName)
@@ -449,6 +457,36 @@ class DubService : Service() {
         Pcm.softLimitInPlace(mixBuffer, frames)
         Pcm.floatToShort(mixBuffer, frames, mixShorts)
         target.feed(mixShorts, frames)
+    }
+
+    /**
+     * Headset plugged in / unplugged / Bluetooth connected while dubbing: move the dub
+     * to the new output and mute the original on it as well.
+     */
+    private fun watchRoute(audioManager: AudioManager) {
+        unwatchRoute()
+        routeWatcher = runCatching {
+            AudioRoute.watch(audioManager, handler) { onRouteChanged(audioManager) }
+        }.getOrNull()
+    }
+
+    private fun onRouteChanged(audioManager: AudioManager) {
+        if (stopping) return
+        val output = AudioRoute.personalOutput(audioManager)
+        player?.setRoute(output)
+        originalVolume?.onRouteChanged(output)
+        // Bluetooth sometimes finishes switching a moment later: apply once more.
+        handler.postDelayed({
+            if (!stopping) originalVolume?.apply(settings.originalMuted, settings.originalVolume)
+        }, 1_200L)
+    }
+
+    private fun unwatchRoute() {
+        val callback = routeWatcher ?: return
+        routeWatcher = null
+        runCatching {
+            (getSystemService(Context.AUDIO_SERVICE) as AudioManager).unregisterAudioDeviceCallback(callback)
+        }
     }
 
     /** The two mute buttons act instantly, also in the middle of a session. */
@@ -619,6 +657,7 @@ class DubService : Service() {
         runCatching { current?.stop() }
         player = null
 
+        unwatchRoute()
         runCatching { originalVolume?.release() }
         originalVolume = null
         if (!keepBubbleAlive()) {
@@ -666,13 +705,13 @@ class DubService : Service() {
                 if (format == "srt" || format == "both") {
                     Output.writeText(
                         this, finalName, "$finalName.srt",
-                        "application/x-subrip", Subtitles.toSrt(cues)
+                        "application/x-subrip", Subtitles.srtFile(cues)
                     )?.let { saved.add("$finalName.srt") }
                 }
                 if (format == "vtt" || format == "both") {
                     Output.writeText(
                         this, finalName, "$finalName.vtt",
-                        "text/vtt", Subtitles.toVtt(cues)
+                        "text/vtt", Subtitles.vttFile(cues)
                     )?.let { saved.add("$finalName.vtt") }
                 }
             }
@@ -681,7 +720,7 @@ class DubService : Service() {
                 if (original.isNotEmpty()) {
                     Output.writeText(
                         this, finalName, "$finalName.original.srt",
-                        "application/x-subrip", Subtitles.toSrt(original)
+                        "application/x-subrip", Subtitles.srtFile(original)
                     )?.let { saved.add("$finalName.original.srt") }
                 }
             }
@@ -714,6 +753,7 @@ class DubService : Service() {
             runCatching { capture?.stop() }
             runCatching { client?.close() }
             runCatching { player?.stop() }
+            unwatchRoute()
             runCatching { originalVolume?.release() }
             bubble?.hide()
             bubble = null

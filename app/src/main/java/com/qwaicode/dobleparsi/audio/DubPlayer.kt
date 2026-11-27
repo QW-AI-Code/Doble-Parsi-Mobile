@@ -1,5 +1,5 @@
 /*
- * Doble Parsi V1.1.0 - live AI dubbing for Android
+ * Doble Parsi V1.2.0 - live AI dubbing for Android
  * Source and releases: github.com/QW-AI-Code
  *
  * Copyright (c) 2026 QW-AI-Code - https://github.com/QW-AI-Code
@@ -8,8 +8,8 @@
 package com.qwaicode.dobleparsi.audio
 
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
-import android.media.AudioManager
 import android.media.AudioTrack
 
 /**
@@ -21,6 +21,16 @@ import android.media.AudioTrack
  *
  * The track is marked ALLOW_CAPTURE_BY_NONE so our own dub is never re-captured and
  * fed back into the model.
+ *
+ * Output routing (1.2.0):
+ *  • phone speaker  -> alarm stream, so the media stream (the original) can be muted
+ *    for real without silencing the dub.
+ *  • headset / earphones / Bluetooth -> voice-communication usage, explicitly routed
+ *    to that device with setPreferredDevice. The alarm stream is always duplicated to
+ *    the loudspeaker by Android, which is why the dub used to leak out of the phone
+ *    while earphones were plugged in. The voice stream is routed to the personal
+ *    device only and still has its own volume, independent of the muted media stream.
+ *  • the route can change live ([setRoute]): the track is rebuilt seamlessly.
  */
 class DubPlayer(
     private val sampleRate: Int = 48000,
@@ -39,7 +49,9 @@ class DubPlayer(
     private val rampStep = 1f / fadeFrames
 
     private val blockFrames = sampleRate / 50 // 20 ms
-    private var track: AudioTrack? = null
+    private val trackLock = Any()
+    @Volatile private var track: AudioTrack? = null
+    @Volatile private var route: AudioDeviceInfo? = null
     private var thread: Thread? = null
 
     @Volatile private var running = false
@@ -53,10 +65,54 @@ class DubPlayer(
 
     val bufferedFrames: Int get() = ring.available
 
-    fun start() {
+    /** Starts playback on [output] (null = phone speaker). */
+    fun start(output: AudioDeviceInfo? = null) {
         if (running) return
+        val created = createTrack(output)
+        synchronized(trackLock) {
+            route = output
+            track = created
+        }
+        running = true
+        thread = Thread({ loop() }, "dub-player").apply {
+            priority = Thread.MAX_PRIORITY
+            start()
+        }
+    }
+
+    /**
+     * Moves the dub to another output while it plays (headset plugged in / removed).
+     * A no-op when the output did not change.
+     */
+    fun setRoute(output: AudioDeviceInfo?) {
+        synchronized(trackLock) {
+            if (!running) {
+                route = output
+                return
+            }
+            val current = route
+            val unchanged = (current == null && output == null) ||
+                (current != null && output != null && current.id == output.id)
+            if (unchanged && track != null) return
+            val next = try {
+                createTrack(output)
+            } catch (_: Throwable) {
+                return
+            }
+            val old = track
+            route = output
+            track = next
+            releaseTrack(old)
+        }
+    }
+
+    private fun createTrack(output: AudioDeviceInfo?): AudioTrack {
+        val personal = AudioRoute.isPersonal(output)
         val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM) // own stream: survives muting the media stream
+            .setUsage(
+                if (personal) AudioAttributes.USAGE_VOICE_COMMUNICATION // headset only, own volume
+                else AudioAttributes.USAGE_ALARM // own stream: survives muting the media stream
+            )
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .setAllowedCapturePolicy(AudioAttributes.ALLOW_CAPTURE_BY_NONE)
             .build()
@@ -81,19 +137,27 @@ class DubPlayer(
             .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_NONE)
             .build()
 
+        // Explicit routing: with earphones in, the dub goes to them and nowhere else.
+        if (personal) runCatching { created.setPreferredDevice(output) }
         created.setVolume(volume)
         created.play()
-        track = created
-        running = true
-        thread = Thread({ loop(created) }, "dub-player").apply {
-            priority = Thread.MAX_PRIORITY
-            start()
+        return created
+    }
+
+    private fun releaseTrack(old: AudioTrack?) {
+        if (old == null) return
+        try {
+            old.pause()
+            old.flush()
+            old.stop()
+        } catch (_: Throwable) {
         }
+        runCatching { old.release() }
     }
 
     fun setVolume(value: Float) {
         volume = value.coerceIn(0f, 1f)
-        track?.setVolume(volume)
+        synchronized(trackLock) { runCatching { track?.setVolume(volume) } }
     }
 
     /** Push freshly decoded model audio, already resampled to the track rate. */
@@ -137,18 +201,14 @@ class DubPlayer(
         running = false
         thread?.join(500)
         thread = null
-        try {
-            track?.pause()
-            track?.flush()
-            track?.stop()
-        } catch (_: Throwable) {
+        synchronized(trackLock) {
+            releaseTrack(track)
+            track = null
         }
-        track?.release()
-        track = null
         setActive(false)
     }
 
-    private fun loop(target: AudioTrack) {
+    private fun loop() {
         val block = FloatArray(blockFrames)
         val shorts = ShortArray(blockFrames)
         val silenceSleepMs = 5L
@@ -194,10 +254,26 @@ class DubPlayer(
             Pcm.softLimitInPlace(block, take)
             onPlayed?.invoke(block, take)
             Pcm.floatToShort(block, take, shorts)
-            try {
-                target.write(shorts, 0, take)
-            } catch (_: Throwable) {
-                break
+            // Written under the lock so a live re-route never writes into a released track.
+            val written = synchronized(trackLock) {
+                val target = track
+                if (target == null) {
+                    -1
+                } else {
+                    try {
+                        target.write(shorts, 0, take)
+                    } catch (_: Throwable) {
+                        -1
+                    }
+                }
+            }
+            if (written < 0) {
+                if (!running) break
+                try {
+                    Thread.sleep(silenceSleepMs)
+                } catch (_: InterruptedException) {
+                    break
+                }
             }
 
             setActive(true)

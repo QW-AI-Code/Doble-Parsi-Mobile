@@ -3,7 +3,7 @@
     <!-- English -->
     <string name="app_name">Doble Parsi</string>
     <string name="app_tagline">AI live dubbing for any sound on your phone</string>
-    <string name="app_version">Version 1.1.0</string>
+    <string name="app_version">Version 1.2.0</string>
 
     <string name="section_key">Access key</string>
     <string name="section_engine">Dubbing engine</string>
@@ -116,7 +116,7 @@
     <string name="section_about">Developer &amp; copyright</string>
     <string name="about_role">Developer of Doble Parsi · Android app and Chrome extension</string>
     <string name="about_rights">All rights reserved.</string>
-    <string name="about_license">Doble Parsi 1.1.0 · no telemetry, no relay server. Source and releases on the author\'s GitHub.</string>
+    <string name="about_license">Doble Parsi 1.2.0 · no telemetry, no relay server. Source and releases on the author\'s GitHub.</string>
     <string name="about_star">Star on GitHub</string>
     <string name="about_open">Open GitHub</string>
 
@@ -125,7 +125,7 @@
     <string name="unmute_original">Unmute original video sound</string>
     <string name="mute_dub">Mute dub voice</string>
     <string name="unmute_dub">Unmute dub voice</string>
-    <string name="mute_hint">The original video sound is really muted (media volume goes to 0) so the dub is heard clearly on its own. Your volume is restored when dubbing ends.</string>
+    <string name="mute_hint">The original video sound is really muted (media volume goes to 0) so the dub is heard clearly on its own. With earphones, a headset or Bluetooth connected, the dub plays only there and nothing comes out of the phone speaker. Your volume is restored when dubbing ends.</string>
     <string name="api_test">Test the key and connection</string>
     <string name="api_testing">Checking…</string>
     <string name="api_ok">The key works and %1$s answered (%2$d ms).</string>
