@@ -2,7 +2,7 @@
 
 <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="96" height="96" alt="Doble Parsi" />
 
-# دوبله پارسی — Doble Parsi V1.2.0
+# دوبله پارسی — Doble Parsi V1.3.0
 
 **دوبلهٔ زندهٔ هر صدایی که روی گوشی پخش می‌شود، با هوش مصنوعی + خروجی صوتی و زیرنویس**
 _AI live dubbing for any audio playing on your Android phone, with audio and subtitle output_
@@ -43,7 +43,7 @@ Download/Doble Parsi/<نام ویدئو>/
 
 | فایل | برای چه گوشی‌ای |
 |---|---|
-| `DobleParsi-1.2.0-universal.apk` | همهٔ گوشی‌های اندروید ۱۰ و بالاتر (هر معماری: arm64-v8a، armeabi-v7a، x86_64) |
+| `DobleParsi-1.3.0-universal.apk` | همهٔ گوشی‌های اندروید ۱۰ و بالاتر (هر معماری: arm64-v8a، armeabi-v7a، x86_64) |
 
 > **چرا دیگر سه فایل نیست؟** در ریلیزهای قبلی هر سه APK دقیقاً ۴۱٫۸ مگابایت بودند.
 > دلیلش باگ نبود، بی‌فایده بودن تفکیک ABI بود: این اپ **هیچ کتابخانهٔ بومی (`.so`)**
@@ -167,65 +167,46 @@ Download/Doble Parsi/<نام ویدئو>/
 ```bash
 git init
 git add .
-git commit -m "Doble Parsi for Android 1.2.0"
+git commit -m "Doble Parsi for Android 1.3.0"
 git branch -M main
 git remote add origin https://github.com/<user>/<repo>.git
 git push -u origin main
 ```
 تب **Actions** خودش شروع می‌کند (`.github/workflows/android.yml`) و بعد از حدود ۵ دقیقه:
 - APK یونیورسال در **Actions → آخرین ران → Artifacts**
-- و ریلیز **Doble Parsi V1.2.0** با همان APK و فایل `SHA256SUMS.txt` در **Releases**
+- و ریلیز **Doble Parsi V1.3.0** با همان APK (امضاشده با کلید خودکار؛ بخش بعد) و فایل `SHA256SUMS.txt` در **Releases**
 - در خلاصهٔ همان ران، **حجم APK** و **تعداد کتابخانه‌های بومی داخل آن** چاپ می‌شود (صفر)،
   که همان دلیل برابر بودن حجم سه فایل قبلی است.
 
-### امضای ثابت با کیستور اختصاصی (نه کلید دیباگ)
-اگر APK با کلید موقتی امضا شود، نسخهٔ بعدی روی نسخهٔ قبلی نصب نمی‌شود. یک بار
-کیستور خودت را بساز و همیشه با آن امضا کن:
+### امضای Release — کاملاً خودکار، بدون هیچ تنظیمی
 
-**۱) ساخت کیستور** (رمزها را جای مطمئن نگه دار؛ گم شدنشان یعنی دیگر نمی‌توانی آپدیت بدهی):
-```bash
-keytool -genkeypair -v \
-  -keystore release.keystore \
-  -storetype PKCS12 \
-  -alias dobleparsi \
-  -keyalg RSA -keysize 2048 -validity 10000 \
-  -dname "CN=Doble Parsi, OU=QW-AI-Code, O=QW-AI-Code, C=IR"
-```
+**لازم نیست هیچ کلیدی بسازی یا در گیت‌هاب وارد کنی.** کافی است پروژه را پوش کنی:
 
-**۲) بیلد محلی:** فایل `keystore.properties` را کنار `settings.gradle.kts` بساز
-(در `.gitignore` هست و هرگز پوش نمی‌شود):
-```properties
-storeFile=release.keystore
-storePassword=<رمز کیستور>
-keyAlias=dobleparsi
-keyPassword=<رمز کلید>
-```
-سپس:
-```bash
-gradle assembleRelease      # یا ./gradlew assembleRelease
-```
-خروجی: `app/build/outputs/apk/release/app-release.apk` (یک APK یونیورسال، با R8 و حذف منابع بی‌استفاده).
+1. **اولین اجرای ورک‌فلو** خودش یک کلید امضای Release می‌سازد (PKCS12، RSA ۴۰۹۶ بیتی، اعتبار ۱۰۰ ساله، رمز تصادفی) و آن را در یک **ریلیز پیش‌نویس خصوصی** به نام `signing-key` نگه می‌دارد.
+2. **همهٔ اجراهای بعدی** همان کلید را برمی‌دارند، پس هر نسخهٔ تازه بدون حذف برنامه روی نسخهٔ قبلی نصب می‌شود.
+3. APK امضاشده در **Releases** با نام **Doble Parsi V1.3.0** منتشر می‌شود.
 
-**۳) بیلد در گیت‌هاب اکشنز:** کیستور را base64 کن و در
-`Settings → Secrets and variables → Actions` این چهار سکرت را بگذار:
-```bash
-base64 -w0 release.keystore > keystore.b64   # محتوای این فایل = KEYSTORE_BASE64
-```
-| سکرت | مقدار |
-|---|---|
-| `KEYSTORE_BASE64` | محتوای `keystore.b64` |
-| `KEYSTORE_PASSWORD` | رمز کیستور |
-| `KEY_ALIAS` | `dobleparsi` |
-| `KEY_PASSWORD` | رمز کلید |
+**چرا ریلیز پیش‌نویس؟** گیت‌هاب اجازه نمی‌دهد ورک‌فلو خودش «سکرت» بسازد؛ ریلیزهای پیش‌نویس و فایل‌هایشان فقط برای کسانی که دسترسی نوشتن به مخزن دارند دیده می‌شوند و ورک‌فلو می‌تواند خودش در آن‌ها بنویسد. کلید هرگز وارد کد یا تاریخچهٔ گیت نمی‌شود و در لاگ‌ها پوشانده می‌شود.
 
-از این به بعد هر بیلد با همان امضا بیرون می‌آید. ورک‌فلو بعد از بیلد، امضای APK را با
-`apksigner verify --print-certs` چاپ می‌کند تا مطمئن شوی.
+**فقط سه نکته را رعایت کن:**
+- در صفحهٔ **Releases**، پیش‌نویس **«Signing key (private, do not publish)»** را **هرگز منتشر (Publish) و هرگز حذف نکن**. اگر منتشر شود، ورک‌فلو متوقف می‌شود و می‌گوید چه کنی.
+- یک بار دو فایل آن (`signing.keystore` و `signing.env`) را دانلود و جای امنی نگه دار. اگر پیش‌نویس از دست برود، همین دو فایل را دوباره در یک پیش‌نویس به نام `signing-key` بارگذاری کن.
+- اگر مخزن را عوض کنی، همین دو فایل را به پیش‌نویس `signing-key` مخزن تازه ببر؛ وگرنه کلید تازه ساخته می‌شود و کاربران یک بار باید برنامه را دوباره نصب کنند.
 
-**۴) بررسی دستی امضا:**
-```bash
-apksigner verify --print-certs DobleParsi-1.2.0-universal.apk
-keytool -list -v -keystore release.keystore -alias dobleparsi   # مقایسهٔ SHA-256
-```
+**قاعدهٔ اندروید:** آپدیت فقط وقتی بدون حذف برنامه نصب می‌شود که نام بسته یکی باشد (`com.qwaicode.dobleparsi`)، `versionCode` پایین‌تر نباشد (۱.۲.۰ = `10200`، ۱.۳.۰ = `10300`) و هر دو APK **با همان کلید** امضا شده باشند. ورک‌فلو پیش از انتشار، APK تازه را با APK ریلیز قبلی مقایسه می‌کند (`scripts/verify-upgrade.sh`) و اگر نصب روی آن ممکن نباشد، ریلیز را منتشر نمی‌کند.
+
+**دربارهٔ ۱.۲.۰:** نسخهٔ ۱.۲.۰ با کلید موقتی امضا شده بود که ورک‌فلوی همان نسخه در هر اجرا می‌ساخت و بعد دور می‌ریخت؛ آن کلید دیگر وجود ندارد و هیچ ابزاری نمی‌تواند آپدیت درجا برایش بسازد. ورک‌فلو این حالت را خودش تشخیص می‌دهد و با یک هشدار منتشر می‌کند: کاربران ۱.۲.۰ **فقط همین یک بار** برنامه را حذف و نصب می‌کنند و از ۱.۳.۰ به بعد همهٔ آپدیت‌ها درجا نصب می‌شوند.
+
+<details>
+<summary>پیشرفته (اختیاری): کیستور خودت، بیلد محلی، چرخش کلید</summary>
+
+- **کیستور خودت:** با `bash scripts/create-keystore.sh` (ویندوز: `scripts\create-keystore.ps1`) بساز و سکرت‌های `KEYSTORE_BASE64`، `KEYSTORE_PASSWORD`، `KEY_ALIAS` و `KEY_PASSWORD` را در *Settings → Secrets and variables → Actions* بگذار؛ در این صورت سکرت‌ها به‌جای کلید خودکار استفاده می‌شوند. (اگر قبلاً با کلید خودکار منتشر کرده‌ای، این کار کلید را عوض می‌کند.)
+- **بیلد محلی امضاشده:** فایل `keystore.properties` کنار `settings.gradle.kts` با `storeFile`، `storePassword`، `keyAlias` و `keyPassword`، سپس `gradle assembleRelease`. بیلد محلی بدون کیستور عمداً متوقف می‌شود؛ `-PdpVerifyOnly=true` فقط بررسی بدون امضا است.
+- **چرخش کلید (v3):** اگر کلید قدیمی‌ای داری که هنوز موجود است، آن را به‌صورت سکرت‌های `OLD_KEYSTORE_BASE64`، `OLD_KEYSTORE_PASSWORD`، `OLD_KEY_ALIAS`، `OLD_KEY_PASSWORD` اضافه کن تا APK با اثبات چرخش کلید امضا شود و روی نسخهٔ قدیمی هم نصب شود.
+- **قفل گواهی:** متغیر مخزن `EXPECTED_CERT_SHA256` (اثر انگشتی که در خلاصهٔ اجرا چاپ می‌شود) امضا را به همان گواهی قفل می‌کند.
+- **بررسی دستی:** `bash scripts/verify-upgrade.sh OLD.apk NEW.apk`
+
+</details>
 
 ### ممیزی امنیتی نسخهٔ اندروید
 | موضوع | وضعیت |
@@ -245,18 +226,22 @@ keytool -list -v -keystore release.keystore -alias dobleparsi   # مقایسهٔ
 | قطع کار پس‌زمینه | همهٔ کارها به یک `foregroundService` با اعلان دائمی وصل است؛ بعد از پایان جلسه، وِیک‌لاک آزاد و اعلان حذف می‌شود. |
 | امضا | v1+v2+v3 با کیستور خودت (بخش بالا)؛ چک‌سام SHA-256 فایل APK در ریلیز منتشر می‌شود. |
 | مسیر صدای دوبله | با هندزفری، هدفون، USB-C یا بلوتوث، دوبله با `setPreferredDevice` فقط به همان دستگاه فرستاده می‌شود و از بلندگوی گوشی پخش نمی‌شود؛ پخش دوبله با `ALLOW_CAPTURE_BY_NONE` از ضبط دوباره مستثناست. |
+| فهرست مدل‌ها (۱.۳.۰) | فقط `GET https://generativelanguage.googleapis.com/v1beta/models` با کلید در هدر `x-goog-api-key`؛ توکن مصرف نمی‌کند؛ به‌جای کلید فقط ۱۶ رقم هگز از SHA-256 آن کنار نتیجه ذخیره می‌شود. شناسهٔ مدل دلخواه پیش از استفاده با الگوی `[a-z0-9._-]` اعتبارسنجی می‌شود. |
+| کلیدهای ولوم (۱.۳.۰) | فقط پخش همگانی سیستمی `VOLUME_CHANGED_ACTION` با گیرندهٔ `RECEIVER_NOT_EXPORTED` و فقط در طول جلسه شنیده می‌شود؛ هیچ اجازهٔ تازه‌ای لازم نیست. |
 | بازگرداندن ولوم | ولوم رسانه، هشدار و مکالمهٔ هر خروجی جدا ذخیره می‌شود؛ هر مقداری که هنگام پایان جلسه برنگشته باشد (مثلاً هدفونی که وسط کار جدا شد یا کرش)، با وصل شدن دوبارهٔ همان خروجی یا باز شدن اپ برگردانده می‌شود. اپ هیچ اجازهٔ تازه‌ای نگرفته است. |
 
 ### ساختار پروژه
 ```
 app/src/main/java/com/qwaicode/dobleparsi/
-├── MainActivity.kt            رابط + اجازه‌ها + سوییچ زبان
+├── MainActivity.kt            رابط + اجازه‌های پشت‌سرهم + سوییچ زبان + کلیدهای ولوم
 ├── ui/                        Theme.kt (توکن‌های دیزاین), DubScreen.kt, Localization.kt,
-│                              BubblePanel.kt, TokenPanel.kt, AboutPanel.kt
+│                              ModelPanel.kt (انتخاب مدل Live), BubblePanel.kt, TokenPanel.kt, AboutPanel.kt
 ├── core/                      Settings, Languages, Output (نام‌گذاری), Loc (زبان),
+│                              LiveModels + ModelStore (فهرست خودکار مدل‌ها),
 │                              TokenUsage (مانیتور توکن), Credits (کپی‌رایت)
-├── net/GeminiLiveClient.kt    وب‌سوکت Gemini Live
-├── audio/                     Pcm, SincResampler, DubPlayer, PlaybackCapture, DuckController,
+├── net/                       GeminiLiveClient (وب‌سوکت Gemini Live), LiveProtocol (backoff و
+│                              دستور مترجم همزمان), ModelDiscovery (models.list), ApiCheck
+├── audio/                     Pcm, SincResampler, DubPlayer, PlaybackCapture, VolumeKeyBridge,
 │                              OriginalVolume (ولوم هر خروجی), AudioRoute (تشخیص هندزفری)
 ├── captions/CaptionTrack.kt   ساخت SRT/VTT
 ├── record/AacRecorder.kt      انکودر AAC + مکسر m4a
@@ -264,6 +249,7 @@ app/src/main/java/com/qwaicode/dobleparsi/
 ├── overlay/OverlayBubble.kt   پنجرهٔ دکمهٔ شناور (کشیدن، چسبیدن به لبه، کم‌رنگی، جمع‌شدن)
 ├── overlay/BubbleView.kt      نقاشی دکمهٔ شناور: حلقهٔ گرادیان، میله‌های صحبت، تایمر
 └── service/DubService.kt      سرویس پیش‌زمینهٔ جلسه + حالت انتظار برای ماندن دکمه
+app/src/test/java/…            تست‌های واحد JVM (gradle testReleaseUnitTest)
 ```
 
 ### نقشهٔ پورت از افزونهٔ کروم
@@ -280,41 +266,35 @@ app/src/main/java/com/qwaicode/dobleparsi/
 | MP3 با wasm LAME | AAC با `MediaCodec` |
 | `originalMonitorGain` (قطع صدای اصلی) | ولوم رسانه + دوبله روی کانال جدا، مسیردهی صریح به هدفون (`audio/AudioRoute.kt`) |
 
-### تغییرات نسخهٔ ۱.۲.۰
-- **صدای دوبله با هندزفری فقط از هندزفری پخش می‌شود.** در نسخهٔ ۱.۱.۰ دوبله روی کانال «هشدار» اندروید پخش می‌شد و اندروید این کانال را همیشه هم به بلندگوی گوشی و هم به هدفون می‌فرستد؛ برای همین با هندزفری، دوبله از بلندگوی گوشی هم شنیده می‌شد و داخل هدفون هم تا سطح صدای رسانه (که قطع شده بود) کم می‌شد. حالا وقتی هندزفری سیمی، هدفون، USB-C، بلوتوث یا سمعک وصل است، دوبله روی کانال صوتی جداگانه و با مسیردهی صریح (`setPreferredDevice`) **فقط** به همان دستگاه فرستاده می‌شود و از بلندگوی گوشی هیچ صدایی بیرون نمی‌آید. بلندی دوبله در هدفون با همان سطح ولوم رسانه‌ای که کاربر برای هدفون داشت تنظیم می‌شود.
-- **وصل یا جدا کردن هندزفری وسط دوبله.** مسیر دوبله همان لحظه و بدون قطع جلسه به خروجی تازه منتقل می‌شود و صدای اصلی روی خروجی تازه هم قطع می‌ماند. قبلاً چون اندروید برای هر خروجی ولوم جدا دارد، با زدن هندزفری وسط جلسه صدای اصلی دوباره با ولوم کامل شنیده می‌شد.
-- **ولوم گوشی هیچ‌وقت قطع نمی‌ماند.** ولوم رسانه، هشدار و مکالمهٔ هر خروجی جداگانه ذخیره و در پایان برگردانده می‌شود؛ مقداری که فوراً قابل برگرداندن نباشد (هدفونی که وسط کار جدا شد، یا بسته شدن ناگهانی اپ) با وصل شدن دوبارهٔ همان خروجی یا باز شدن اپ برگردانده می‌شود.
-- **زیرنویس فارسی در PotPlayer، VLC و MX Player درست نمایش داده می‌شود.** هر سطر راست‌به‌چپ در فایل SRT/VTT با نشانه‌های جهت یونیکد (`RLM + RLE … PDF + RLM`) نوشته می‌شود، کلمه‌های انگلیسی داخلش `LRE … PDF` می‌گیرند و فایل با BOM یونیکد شروع می‌شود.
-- **زمان‌بندی زیرنویس روی گوشی فارسی خراب نمی‌شود.** زمان‌ها با تنظیم زبان دستگاه قالب‌بندی می‌شدند و روی گوشی فارسی/عربی به‌صورت «۰۰:۰۰:۰۱,۵۰۰» نوشته می‌شدند که پخش‌کننده‌ها نمی‌خوانند؛ حالا همیشه با رقم لاتین نوشته می‌شوند.
-- امضای APK تغییر نکرده است، پس نسخهٔ جدید روی نسخهٔ قبلی نصب می‌شود. شمارهٔ نسخه: **۱.۲.۰** (versionCode 10200).
+### تغییرات نسخهٔ ۱.۳.۰
 
-### تغییرات نسخهٔ ۱.۱.۰
-- **رابط کاربری کامل بازطراحی شد**: دارک سورمه‌ای حرفه‌ای، گرادیان برند از روی آیکون اپ، کارت‌بندی، سوییچ‌های واضح، و رنگ صریح روی هر متن (باگ «متن‌های مشکی و نامرئی» ریشه‌ای حل شد).
-- **آیکون رسمی اپ** در همهٔ چگالی‌ها + آیکون تطبیقی و مونوکروم اندروید ۱۳ + همان آیکون در هدر اپ و اعلان و دکمهٔ شناور.
-- **سوییچ زبان درست شد**: انگلیسی حالا کاملاً LTR و کاملاً انگلیسی است (حتی متن اعلان‌ها).
-- **اعلان «در حال ذخیره» فریز نمی‌شود**: پایان جلسه با تایم‌اوت و واچ‌داگ، اعلان همیشه پاک می‌شود و یک اعلان «ذخیره شد» با فهرست فایل‌ها می‌آید.
-- **نام فایل‌ها هم‌نام ویدئو**: عنوان در طول جلسه رصد و در پایان تثبیت می‌شود و فایل قبلی هم به نام درست منتقل می‌شود.
-- **دکمهٔ شناور حرفه‌ای و کاملاً بازنویسی‌شده**: ظاهر شیشه‌ای با حلقهٔ گرادیان چرخان،
-  اکشن «گوینده در حال صحبت» با میله‌های متصل به بلندی واقعی صدای دوبله، تایمر ضبط روی
-  خود دکمه، ماندن دکمه بعد از پایان دوبله و شروع دوبلهٔ بعدی از همان دکمه، کم‌رنگ شدن،
-  جمع شدن در لبه، جابه‌جایی خودکار، حالت هوشمند و اندازهٔ قابل تنظیم — همه در تنظیمات.
-- **همگام‌سازی دوبله**: پیش‌فرض‌ها طوری تغییر کرد که دوبله دقیقاً همزمان با صدای اصلی
-  شروع شود (بافر ۶۰ میلی‌ثانیه، تاخیر عمدی صفر) و صدای اصلی خیلی کم بماند (نگه‌داشتن
-  ducking در تمام جلسه + سهم ۱۸٪ صدای اصلی در فایل خروجی).
-- **مانیتور مصرف توکن API جِمینای**: مصرف امروز، ورودی/خروجی، توکن صوتی، تعداد
-  نوبت‌ها، سقف روزانه و باقی‌مانده، زمان بازنشانی (نیمه‌شب پسیفیک)، خطای سهمیهٔ ۴۲۹ با
-  زمان تلاش مجدد، تاریخچهٔ روزها و لینک داشبورد رسمی گوگل.
-- **کارت سازنده و کپی‌رایت**: آیکون رسمی گیت‌هاب با انیمیشن، لینک
-  `github.com/QW-AI-Code`، متن کپی‌رایت رسمی، امضای رندوم در هر اجرا و هدر کپی‌رایت روی
-  همهٔ فایل‌های سورس.
-- **یک APK یونیورسال به‌جای سه APK هم‌حجم**: تفکیک ABI برای اپی که هیچ کتابخانهٔ بومی
-  ندارد بی‌معنی بود و سه فایل کپی هم بودند؛ حالا یک APK ساخته می‌شود و حجم واقعی با
-  R8 و حذف منابع بی‌استفاده کم شده است + چک‌سام و بررسی امضا و گزارش حجم در هر بیلد.
-- شمارهٔ نسخه: **۱.۱.۰**.
+- **امضای Release کاملاً خودکار:** اولین اجرای گیت‌هاب اکشنز خودش یک کلید امضا می‌سازد و در ریلیز پیش‌نویس خصوصی `signing-key` نگه می‌دارد و همهٔ اجراهای بعدی همان را برمی‌دارند؛ نه کلید دیباگ، نه کلید موقت، و هیچ تنظیمی لازم نیست. پیش از هر ریلیز هم **بررسی خودکار نصب روی نسخهٔ قبلی** انجام می‌شود (`scripts/verify-upgrade.sh`).
+- **مدل Gemini 4 Live (`gemini-4-live`) اضافه شد.** این مدل یک مدل گفت‌وگوی زنده است، نه مدل ترجمه؛ پس اپ آن را با یک دستور سیستمی به «مترجم همزمان» تبدیل می‌کند: فقط ترجمهٔ گفتار ویدئو را به زبان انتخاب‌شده می‌گوید و جواب، سلام یا توضیح اضافه نمی‌دهد. قطع شدن صحبت مدل با صدای تازه (barge-in) خاموش است (`NO_INTERRUPTION`) تا گفتار پیوستهٔ ویدئو دوبله را نبُرد، و فشرده‌سازی پنجرهٔ کانتکست روشن است تا ویدئوهای طولانی از سقف جلسه رد نشوند. مدل‌های ترجمهٔ زنده (`*-live-translate-*`) مثل قبل با `translationConfig` و تقلید صدای گوینده کار می‌کنند.
+- **وارد کردن مدل دلخواه.** در فهرست مدل‌ها گزینهٔ «وارد کردن مدل دلخواه…» هست؛ شناسه اعتبارسنجی می‌شود، در فهرست می‌ماند و با یک لمس حذف می‌شود.
+- **افزودن خودکار و هوشمند مدل‌های Live جدید.** اپ با وارد کردن کلید و بعد هر ۶ ساعت فهرست مدل‌های گوگل (`models.list`) را می‌گیرد، مدل‌هایی را که `bidiGenerateContent` دارند جدا می‌کند و هر مدل تازه را خودش با برچسب «جدید» به فهرست اضافه می‌کند؛ مرتب‌سازی از جدیدترین نسل است. دکمهٔ «به‌روزرسانی فهرست» برای بررسی دستی هست و با سوئیچ «افزودن خودکار مدل‌های Live جدید» خاموش می‌شود. این بررسی توکن مصرف نمی‌کند و به‌جای کلید فقط اثر انگشت کوتاه SHA-256 آن ذخیره می‌شود.
+- **دکمه‌های ولوم گوشی صدای دوبله را کم و زیاد می‌کنند**؛ با سوئیچ «دکمه‌های ولوم گوشی، صدای دوبله را کم و زیاد کنند» قابل خاموش شدن است.
+- **تست خودکار:** ۲۷ تست واحد JVM (زمان‌بندی زیرنویس، PCM، رینگ‌بافر، فهرست مدل‌ها، سیاست اتصال مجدد، تشخیص دکمهٔ ولوم، قالب SRT/VTT) که در گیت‌هاب اکشنز پیش از ساخت APK اجرا می‌شوند؛ تست ناموفق جلوی ریلیز را می‌گیرد.
 
-</div>
+**باگ‌های رفع‌شده:**
 
----
+| # | مشکل | راه‌حل |
+|---|---|---|
+| ۱ | با وجود روشن بودن «قطع صدای اصلی»، صدای اصلی و دوبله با هم پخش می‌شد | تغییر ولوم رسانه بعد از اعمال بررسی و در صورت لزوم یک بار دیگر تکرار می‌شود؛ خطای «مزاحم نشوید»، ولوم ثابت دستگاه یا محدودیت سازنده دیگر بی‌صدا نادیده گرفته نمی‌شود و پیام روشن نمایش داده می‌شود؛ اگر پخش‌کننده یا بلوتوث ولوم رسانه را برگرداند، قطع صدا خودکار دوباره اعمال می‌شود |
+| ۲ | تفاوت ولوم زنده با اسلایدر `originalLevel` روشن نبود | اسلایدر پیشرفته حالا «بلندی صدای اصلی در فایل m4a ذخیره‌شده» نام دارد و توضیح می‌دهد که فقط روی میکس فایل اثر دارد؛ زیر اسلایدر ولوم زنده هم توضیح جداگانه آمده است |
+| ۳ | دکمه‌های سخت‌افزاری ولوم روی صدای دوبله کار نمی‌کرد | داخل اپ `volumeControlStream` روی کانال دوبله (هشدار با بلندگو، مکالمه با هندزفری) تنظیم می‌شود؛ بیرون از اپ (یوتیوب، تلگرام، مرورگر) فشار دکمه از روی تغییر ولوم رسانه تشخیص داده می‌شود، به کانال دوبله منتقل می‌شود (با پنل ولوم سیستم) و صدای اصلی همان‌جا که تنظیم شده می‌ماند |
+| ۴ | ثانیه‌های پایانی دوبله در فایل m4a بریده می‌شد | دوبله‌ای که بعد از توقف ضبط پخش می‌شود مستقیم به انکودر می‌رسد؛ پایان ورودی با `audioStreamEnd` به مدل اعلام می‌شود و اپ تا گفته شدن جملهٔ آخر صبر می‌کند (حداکثر ۸ ثانیه) |
+| ۵ | احتمال قفل شدن `AacRecorder` هنگام بستن فایل | همهٔ حلقه‌ها سقف دارند: بافر ورودی `null` دیگر حلقهٔ بی‌نهایت نمی‌سازد، نبود پرچم EOS بعد از ۳ ثانیه رها می‌شود و انکودر خراب جلسه را قفل نمی‌کند |
+| ۶ | نشت ردیف MediaStore و ساخته شدن فایل ۰ بایتی | فایل اول بسته و فقط اگر سالم و غیرخالی باشد منتشر می‌شود؛ ضبط خالی یا خراب و ردیف‌های نیمه‌کاره حذف می‌شوند؛ نتیجهٔ تغییر نام بررسی می‌شود و اگر انجام نشد، فایل صوتی و زیرنویس با یک نام کنار هم می‌مانند |
+| ۷ | اجرای callbackهای مدل (`onAudio`، `onDubText`) بعد از بستن اتصال | `close()` حالا یک حصار است: تا خالی شدن صف رشتهٔ `gemini-live` صبر می‌کند و بعد از آن هیچ callbackی اجرا نمی‌شود؛ سرویس هم پیش از بستن، پذیرش callback را قطع می‌کند |
+| ۸ | `ACTION_START` وسط جلسه همه‌چیز را بی‌آنکه ببندد بازنویسی می‌کرد؛ `ACTION_STOP` در حالت انتظار اعلان دروغ «چیزی ذخیره نشد» می‌داد | شروع دوم نادیده گرفته می‌شود و جلسهٔ فعلی دست‌نخورده می‌ماند؛ توقف در حالت انتظار هیچ مسیر ذخیره‌ای اجرا نمی‌کند |
+| ۹ | با خطای 429 هر ۲ ثانیه دوباره وصل می‌شد؛ `goAway` جلوی اتصال سریع را می‌گرفت | سهمیه: صبر ۳۰ ثانیه، ۱، ۲ و ۴ دقیقه با رعایت `retryDelay` و توقف کامل بعد از ۴ بار؛ قطع شبکه: backoff نمایی تا ۳۰ ثانیه؛ `goAway` زمان‌سنج جدا دارد و قطع ناگهانی بعد از آن فوراً وصل می‌شود؛ setup ردشده (مدل نامعتبر) دیگر بی‌نهایت تکرار نمی‌شود |
+| ۱۰ | در اولین اجرا چند پنجرهٔ دسترسی با هم باز می‌شد و رفتن به تنظیمات Overlay بقیه را لغو می‌کرد | اجازه‌ها به ترتیب پرسیده می‌شوند: اعلان ← میکروفون ← نمایش روی برنامه‌ها ← ضبط صدا؛ بعد از برگشت از تنظیمات Overlay کار خودکار ادامه پیدا می‌کند |
+| ۱۱ | تداخل زمانی زیرنویس‌های ابتدای ویدئو بعد از کسر `offsetMs` | کیوهایی که با جبران تاخیر به صفر می‌رسیدند حالا پشت سر هم و با طول خوانا چیده می‌شوند؛ هیچ دو کیویی هم‌پوشانی ندارند |
+| ۱۲ | به‌هم‌ریختن جای حباب با چرخش صفحه | جای حباب به‌صورت نسبی (لبه + درصد ارتفاع) ذخیره و با هر چرخش از روی اندازهٔ واقعی پنجره دوباره چیده می‌شود |
+| ۱۳ | کدهای بلااستفاده | `DuckController.kt`، `overlay_bubble.xml`، `bubble_background*.xml` و `ic_app_mark.xml` حذف شدند |
+| ۱۴ | بیلد گیتهاب بدون سکرتهای کیستور با خطا متوقف میشد و هیچ APK امضاشدهای در Releases منتشر نمیشد؛ آیکون `OpenInNew` هم هشدار «منسوخ» میداد | کلید امضا حالا کاملاً خودکار است: اولین اجرا آن را میسازد و در ریلیز پیشنویس خصوصی `signing-key` نگه میدارد و همهٔ اجراهای بعدی همان را برمیدارند، پس APK امضاشده بدون هیچ تنظیمی منتشر میشود؛ کلید موقت ۱.۲.۰ خودکار تشخیص داده میشود و جلوی انتشار را نمیگیرد؛ آیکونها به نسخهٔ `AutoMirrored` رفتند |
+
+- شمارهٔ نسخه: **۱.۳.۰** (versionCode `10300`، نسخهٔ قبلی `10200`). امضا با کلید خودکار ثابت انجام می‌شود (بخش «امضای Release»).
 
 ## English
 
@@ -340,7 +320,7 @@ Grab the APK from **[Releases](../../releases/latest)**. There is **one file**:
 
 | File | For |
 |---|---|
-| `DobleParsi-1.2.0-universal.apk` | every Android 10+ phone, any ABI (arm64-v8a, armeabi-v7a, x86_64) |
+| `DobleParsi-1.3.0-universal.apk` | every Android 10+ phone, any ABI (arm64-v8a, armeabi-v7a, x86_64) |
 
 > **Why not three files any more?** In the earlier release all three APKs were
 > exactly 41.8 MB. That was not a packaging bug, the ABI splits were simply
@@ -465,35 +445,40 @@ normally open the app first and start the video after.
 
 ### Build with GitHub Actions
 Push the repo; `.github/workflows/android.yml` builds the release APK on every push,
-uploads it as an artifact and publishes the **Doble Parsi V1.2.0** release with
-`SHA256SUMS.txt`. The run summary also prints the APK size and how many native
+uploads it as an artifact and publishes the **Doble Parsi V1.3.0** release with
+`SHA256SUMS.txt`, signed with the automatic key (next section). The run summary also prints the APK size and how many native
 libraries it contains (zero) - the reason the previous three APKs weighed the same.
 Nothing needs to be installed locally.
 
-### Signed release APK with your own keystore (not the debug key)
-1. Create the keystore once and keep the passwords safe:
-```bash
-keytool -genkeypair -v \
-  -keystore release.keystore \
-  -storetype PKCS12 \
-  -alias dobleparsi \
-  -keyalg RSA -keysize 2048 -validity 10000 \
-  -dname "CN=Doble Parsi, OU=QW-AI-Code, O=QW-AI-Code, C=IR"
-```
-2. Local builds: create `keystore.properties` next to `settings.gradle.kts` (git-ignored):
-```properties
-storeFile=release.keystore
-storePassword=<store password>
-keyAlias=dobleparsi
-keyPassword=<key password>
-```
-then `gradle assembleRelease`. The build picks the release signing config up
-automatically and falls back to the debug key only when no keystore exists.
-3. CI builds: `base64 -w0 release.keystore` and store it as the `KEYSTORE_BASE64`
-secret, plus `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. Every build is then
-signed with the same identity, so updates install over the previous version.
-4. Verify: `apksigner verify --print-certs DobleParsi-1.2.0-universal.apk` (the
-workflow prints this too).
+### Release signing — fully automatic, nothing to set up
+
+**You do not need to create a key or enter anything in GitHub.** Just push the project:
+
+1. **The first workflow run** creates a release signing key (PKCS12, RSA 4096-bit, valid for 100 years, random password) and keeps it in a **private draft release** called `signing-key`.
+2. **Every later run** reuses that key, so every new version installs over the previous one without uninstalling.
+3. The signed APK is published under **Releases** as **Doble Parsi V1.3.0**.
+
+**Why a draft release?** GitHub does not let a workflow create secrets by itself; draft releases and their files are visible only to people with write access to the repository, and the workflow can write to them on its own. The key never enters the code or the git history and is masked in the logs.
+
+**Just three rules:**
+- On the **Releases** page, **never publish and never delete** the draft **"Signing key (private, do not publish)"**. If it gets published, the workflow stops and says what to do.
+- Download its two files (`signing.keystore` and `signing.env`) once and keep them somewhere safe. If the draft is ever lost, upload the same two files to a new draft named `signing-key`.
+- If you move to another repository, put the same two files into a `signing-key` draft there; otherwise a new key is made and users reinstall once.
+
+**Android's rule:** an update installs without uninstalling only when the package name is the same (`com.qwaicode.dobleparsi`), the `versionCode` is not lower (1.2.0 = `10200`, 1.3.0 = `10300`) and both APKs are signed **with the same key**. Before publishing, the workflow compares the new APK with the previous release's APK (`scripts/verify-upgrade.sh`) and does not publish a release that would not install over it.
+
+**About 1.2.0:** version 1.2.0 was signed with a temporary key that its own workflow generated on every run and threw away; that key no longer exists and no tool can make an in-place update for it. The workflow recognises this case and publishes with a warning: users of 1.2.0 uninstall and reinstall **this one time**, and from 1.3.0 on every update installs in place.
+
+<details>
+<summary>Advanced (optional): your own keystore, local builds, key rotation</summary>
+
+- **Your own keystore:** create it with `bash scripts/create-keystore.sh` (Windows: `scripts\create-keystore.ps1`) and add the `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` secrets under *Settings → Secrets and variables → Actions*; they are then used instead of the automatic key. (If you already published with the automatic key, this changes the key.)
+- **Local signed build:** `keystore.properties` next to `settings.gradle.kts` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`, then `gradle assembleRelease`. A local release build without a keystore stops on purpose; `-PdpVerifyOnly=true` checks it unsigned.
+- **Key rotation (v3):** if you still have an older key, add it as the `OLD_KEYSTORE_BASE64`, `OLD_KEYSTORE_PASSWORD`, `OLD_KEY_ALIAS`, `OLD_KEY_PASSWORD` secrets and the APK is signed with a rotation proof, so it also installs over the old version.
+- **Certificate pin:** the repository variable `EXPECTED_CERT_SHA256` (the fingerprint printed in the run summary) pins the signature to that certificate.
+- **Manual check:** `bash scripts/verify-upgrade.sh OLD.apk NEW.apk`
+
+</details>
 
 ### Security audit
 | Area | Status |
@@ -513,45 +498,36 @@ workflow prints this too).
 | Background work | everything is tied to one foreground service with a visible notification; the wake lock is released and the notification removed as soon as the session ends. |
 | Signing | v1+v2+v3 with your own keystore; the APK's SHA-256 checksum is published with the release. |
 | Dub audio route | With earphones, a headset, USB-C or Bluetooth connected, the dub is sent with `setPreferredDevice` to that device only and never to the phone speaker; dub playback stays `ALLOW_CAPTURE_BY_NONE` so it is never re-captured. |
+| Model list (1.3.0) | only `GET https://generativelanguage.googleapis.com/v1beta/models` with the key in the `x-goog-api-key` header; uses no tokens; only 16 hex characters of the key's SHA-256 are stored next to the result, never the key. A custom model ID is validated against `[a-z0-9._-]` before use. |
+| Volume keys (1.3.0) | only the system `VOLUME_CHANGED_ACTION` broadcast is observed, with a `RECEIVER_NOT_EXPORTED` receiver and only while a session runs; no new permission. |
 | Volume restore | Media, alarm and voice volumes are saved per output; anything not restored when the session ends (earphones unplugged mid-session, a crash) is restored when that output is active again or the app starts. No new permission was added. |
 
-### What's in 1.2.0
-- **With earphones in, the dub plays only in the earphones.** In 1.1.0 the dub played on Android's alarm stream, which the system always duplicates to the loudspeaker *and* the headset, so the dub leaked out of the phone speaker and inside the earphones it was attenuated down to the (muted) media level. Now, whenever wired earphones, headphones, USB-C earbuds, Bluetooth (A2DP / LE audio) or a hearing aid is connected, the dub plays on a separate voice stream routed explicitly (`setPreferredDevice`) to that device **only**; nothing comes out of the phone speaker. The dub loudness in the earphones follows the media level the user had for that device.
-- **Plugging earphones in or out mid-session.** The dub moves to the new output instantly without stopping the session, and the original stays muted there too. Before, because Android keeps a separate volume per output, plugging earphones in mid-session brought the original back at full volume.
-- **The phone is never left muted.** Media, alarm and voice volumes are saved per output and restored at the end; anything that cannot be restored right away (earphones unplugged mid-session, the app killed) is restored as soon as that output is active again or the app starts.
-- **Persian subtitles display correctly in PotPlayer, VLC and MX Player.** Every right-to-left line in a saved SRT/VTT is written with Unicode direction marks (`RLM + RLE … PDF + RLM`), Latin words inside it get `LRE … PDF`, and the file starts with a UTF-8 BOM.
-- **Subtitle timestamps no longer break on a Persian phone.** They were formatted with the device locale and came out as "۰۰:۰۰:۰۱,۵۰۰" on Persian/Arabic devices, which players cannot read; they are always ASCII now.
-- The signing key is unchanged, so the new APK installs over the previous one. Version: **1.2.0** (versionCode 10200).
+### What's in 1.3.0
 
-### What's in 1.1.0
-- **UI rebuilt**: professional navy dark theme, brand gradient taken from the app icon, card layout, explicit colour on every text (the "black, invisible text" bug is gone at the root).
-- **Official app icon** at every density, plus adaptive and Android 13 monochrome variants, reused in the app header, the notification and the bubble.
-- **Language switch fixed**: English is now fully LTR and fully English, notification text included.
-- **No more frozen "Saving output…"**: shutdown is time-boxed and watchdogged, the ongoing notification always disappears and a dismissible "output saved" notification lists the files.
-- **Files named after the video**: the media title is tracked during the session, finalised at the end, and the already-created audio file is moved to the right name.
-- **The floating control rebuilt**: glass body with a rotating gradient ring, a
-  "dub voice speaking" action whose bars follow the real dub loudness, the recording
-  timer drawn on the bubble, the bubble surviving the end of a session so the next dub
-  starts from it, idle fade, edge collapse, auto-snap, smart mode and an adjustable
-  size - all switchable in the settings.
-- **Dub sync defaults**: the dub now starts exactly with the original audio (60 ms
-  buffer, zero deliberate delay) and the original stays very quiet (ducking held for
-  the whole session plus an 18% original share in the saved mix).
-- **Gemini API token monitor**: today's usage, input/output, audio tokens, counted
-  turns, daily budget and remaining, reset countdown (midnight Pacific), 429 quota
-  errors with their retry delay, a per-day history and a link to Google's own usage
-  dashboard.
-- **Developer & copyright card**: the official GitHub mark with a live animation, a
-  link to `github.com/QW-AI-Code`, the formal copyright line, a random author
-  signature per launch and a copyright header stamped on every source file.
-- **One universal APK instead of three identical ones**: ABI splits are meaningless
-  for an app with no native libraries, so the three 41.8 MB files were byte-for-byte
-  copies. One APK is published now and the real size is cut with R8 + resource
-  shrinking, with checksums, signature verification and a size report on every build.
-- Version: **1.1.0**.
+- **Fully automatic release signing:** the first GitHub Actions run creates a signing key and keeps it in the private draft release `signing-key`, and every later run reuses it; no debug key, no throw-away key, nothing to set up. Before every release an **automatic check that it installs over the previous one** runs (`scripts/verify-upgrade.sh`).
+- **Gemini 4 Live (`gemini-4-live`) is in the model list.** It is a real-time dialogue model, not a translation model, so the app turns it into a simultaneous interpreter with a system instruction: it only speaks the translation of the video's speech in the chosen language, never answers, greets or comments. Barge-in is switched off (`NO_INTERRUPTION`) so the continuous speech of a video never cuts the dub off, and context window compression is on so long videos stay inside the session limit. Live translate models (`*-live-translate-*`) keep working as before with `translationConfig` and the speaker's own voice.
+- **Custom model IDs.** The model list has an "Enter a custom model…" entry; the ID is validated, kept in the list and can be removed with one tap.
+- **New Live models are added automatically.** When a key is entered and then every 6 hours the app reads Google's model list (`models.list`), keeps the models that support `bidiGenerateContent` and adds every new one to the list on its own, marked "New", newest generation first. A "Refresh list" button checks by hand, and the "Add new Live models automatically" switch turns it off. The check uses no tokens, and only a short SHA-256 fingerprint of the key is stored next to the result, never the key.
+- **The phone's volume keys control the dub**; the "Phone volume keys control the dub" switch turns it off.
+- **Automated tests:** 27 JVM unit tests (subtitle timing, PCM, ring buffer, model catalogue, reconnect policy, volume key detection, SRT/VTT format) run in GitHub Actions before the APK is built; a failing test stops the release.
 
----
+**Bugs fixed:**
 
-© 2026 [QW-AI-Code](https://github.com/QW-AI-Code) · The original extension's MP3
-encoder is replaced by the platform AAC encoder, so no third-party license ships
-with the app.
+| # | Problem | Fix |
+|---|---|---|
+| 1 | The original and the dub played together although "mute original" was on | Every media volume change is verified after it is applied and retried once; Do Not Disturb, fixed-volume devices and vendor restrictions are no longer swallowed silently but reported with a clear message; when a player or a Bluetooth device resets the media volume, the mute is re-applied automatically |
+| 2 | The live volume and the `originalLevel` slider were easy to confuse | The advanced slider is now "Original level in the saved m4a file" and says it only affects the saved mix; the live volume slider has its own explanation |
+| 3 | The phone's hardware volume keys did not change the dub | Inside the app `volumeControlStream` points at the dub's stream (alarm on the speaker, voice with earphones); outside the app (YouTube, Telegram, a browser) a key press is detected from the media volume change, moved to the dub's stream (with the system volume panel) and the original stays where you set it |
+| 4 | The last seconds of the dub were cut from the `.m4a` | Dub audio played after the capture stopped now goes straight into the encoder; the end of the input is sent to the model with `audioStreamEnd` and the app waits for its last sentence (8 s at most) |
+| 5 | `AacRecorder` could hang while closing the file | Every loop is bounded: a `null` input buffer no longer spins forever, a missing EOS flag is given up after 3 s, and a broken encoder can no longer lock the session |
+| 6 | MediaStore rows leaked and 0-byte files were published | The file is closed first and published only when it is complete and not empty; empty or broken recordings and half-created rows are deleted; the rename result is checked and, if it fails, audio and subtitles keep one common name |
+| 7 | Model callbacks (`onAudio`, `onDubText`) still ran after the connection was closed | `close()` is now a fence: it waits until the `gemini-live` thread has drained its queue and no callback runs after it; the service also stops accepting callbacks before closing |
+| 8 | `ACTION_START` during a session overwrote everything without stopping it; `ACTION_STOP` in standby posted a false "nothing saved" | A second start is ignored and the running session is left untouched; a stop in standby runs no save path |
+| 9 | HTTP 429 reconnected every 2 seconds; `goAway` blocked a fast reconnect | Quota: 30 s, 1, 2 and 4 minute pauses that honour `retryDelay`, then a full stop after 4 hits; network drops: exponential backoff up to 30 s; `goAway` has its own timer and a drop right after it reconnects at once; a rejected setup (invalid model) is no longer retried forever |
+| 10 | On first run several permission dialogs opened at once and the overlay settings screen cancelled the others | Permissions are asked one after another: notifications → microphone → display over other apps → audio capture; the start continues by itself when you come back from the overlay settings |
+| 11 | Opening subtitles overlapped after `offsetMs` was subtracted | Cues clamped to 0 by the delay compensation are now laid out one after another with a readable length; no two cues overlap |
+| 12 | The bubble jumped to the wrong place after rotating the screen | The bubble position is stored relative to the screen (edge + height fraction) and re-laid out from the real window size on every rotation |
+| 13 | Dead code | `DuckController.kt`, `overlay_bubble.xml`, `bubble_background*.xml` and `ic_app_mark.xml` were removed |
+| 14 | The GitHub build stopped with an error without the keystore secrets, so no signed APK reached Releases; the `OpenInNew` icon raised deprecation warnings | The signing key is now fully automatic: the first run creates it and keeps it in the private draft release `signing-key`, every later run reuses it, so a signed APK is published with no setup at all; the 1.2.0 throw-away key is recognised and no longer blocks a release; the icons use the `AutoMirrored` version |
+
+- Version: **1.3.0** (versionCode `10300`, previous `10200`). Signed with the fixed automatic key (see "Release signing").

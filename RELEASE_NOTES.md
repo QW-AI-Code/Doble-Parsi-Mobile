@@ -1,6 +1,6 @@
 <div align="center">
 
-# دوبله پارسی — Doble Parsi V1.2.0
+# دوبله پارسی — Doble Parsi V1.3.0
 
 **دوبلهٔ زندهٔ صدای گوشی با هوش مصنوعی، با خروجی صوتی و زیرنویس هم‌نام ویدئو**
 
@@ -20,37 +20,51 @@ Android 10+ (API 29) · فارسی / English · ساخته‌شده توسط [QW
 
 | فایل | برای چه |
 |---|---|
-| `DobleParsi-1.2.0-universal.apk` | همهٔ گوشی‌های اندروید ۱۰ و بالاتر، با هر معماری (arm64-v8a، armeabi-v7a، x86_64) |
+| `DobleParsi-1.3.0-universal.apk` | همهٔ گوشی‌های اندروید ۱۰ و بالاتر، با هر معماری (arm64-v8a، armeabi-v7a، x86_64) |
 
 فقط یک APK منتشر می‌شود، چون این اپ هیچ کتابخانهٔ بومی (`.so`) ندارد و تفکیک بر اساس معماری چیزی برای جدا کردن نداشت. چک‌سام‌ها در `SHA256SUMS.txt` همین ریلیز هستند.
 
-### تازه‌های نسخهٔ ۱.۲.۰
+### تازه‌های نسخهٔ ۱.۳.۰
+
+- **امضای Release کاملاً خودکار:** اولین اجرای گیت‌هاب اکشنز خودش یک کلید امضا می‌سازد و در ریلیز پیش‌نویس خصوصی `signing-key` نگه می‌دارد و همهٔ اجراهای بعدی همان را برمی‌دارند؛ نه کلید دیباگ، نه کلید موقت، و هیچ تنظیمی لازم نیست. پیش از هر ریلیز هم **بررسی خودکار نصب روی نسخهٔ قبلی** انجام می‌شود (`scripts/verify-upgrade.sh`).
+- **مدل Gemini 4 Live (`gemini-4-live`) اضافه شد.** این مدل یک مدل گفت‌وگوی زنده است، نه مدل ترجمه؛ پس اپ آن را با یک دستور سیستمی به «مترجم همزمان» تبدیل می‌کند: فقط ترجمهٔ گفتار ویدئو را به زبان انتخاب‌شده می‌گوید و جواب، سلام یا توضیح اضافه نمی‌دهد. قطع شدن صحبت مدل با صدای تازه (barge-in) خاموش است (`NO_INTERRUPTION`) تا گفتار پیوستهٔ ویدئو دوبله را نبُرد، و فشرده‌سازی پنجرهٔ کانتکست روشن است تا ویدئوهای طولانی از سقف جلسه رد نشوند. مدل‌های ترجمهٔ زنده (`*-live-translate-*`) مثل قبل با `translationConfig` و تقلید صدای گوینده کار می‌کنند.
+- **وارد کردن مدل دلخواه.** در فهرست مدل‌ها گزینهٔ «وارد کردن مدل دلخواه…» هست؛ شناسه اعتبارسنجی می‌شود، در فهرست می‌ماند و با یک لمس حذف می‌شود.
+- **افزودن خودکار و هوشمند مدل‌های Live جدید.** اپ با وارد کردن کلید و بعد هر ۶ ساعت فهرست مدل‌های گوگل (`models.list`) را می‌گیرد، مدل‌هایی را که `bidiGenerateContent` دارند جدا می‌کند و هر مدل تازه را خودش با برچسب «جدید» به فهرست اضافه می‌کند؛ مرتب‌سازی از جدیدترین نسل است. دکمهٔ «به‌روزرسانی فهرست» برای بررسی دستی هست و با سوئیچ «افزودن خودکار مدل‌های Live جدید» خاموش می‌شود. این بررسی توکن مصرف نمی‌کند و به‌جای کلید فقط اثر انگشت کوتاه SHA-256 آن ذخیره می‌شود.
+- **دکمه‌های ولوم گوشی صدای دوبله را کم و زیاد می‌کنند**؛ با سوئیچ «دکمه‌های ولوم گوشی، صدای دوبله را کم و زیاد کنند» قابل خاموش شدن است.
+- **تست خودکار:** ۲۷ تست واحد JVM (زمان‌بندی زیرنویس، PCM، رینگ‌بافر، فهرست مدل‌ها، سیاست اتصال مجدد، تشخیص دکمهٔ ولوم، قالب SRT/VTT) که در گیت‌هاب اکشنز پیش از ساخت APK اجرا می‌شوند؛ تست ناموفق جلوی ریلیز را می‌گیرد.
+
+### باگ‌های رفع‌شده در نسخهٔ ۱.۳.۰
 
 | # | مشکل | راه‌حل |
 |---|---|---|
-| ۱ | با هندزفری، صدای دوبله از بلندگوی گوشی پخش می‌شد و در هندزفری صدای اصلی و دوبله با هم شنیده می‌شد | دوبله با هندزفری روی کانال صوتی جداگانه و با مسیردهی صریح **فقط** به هندزفری فرستاده می‌شود؛ از بلندگوی گوشی صدایی بیرون نمی‌آید و صدای اصلی روی هندزفری هم واقعاً قطع می‌شود |
-| ۲ | با زدن یا جدا کردن هندزفری وسط دوبله، صدای اصلی دوباره با ولوم کامل برمی‌گشت | مسیر دوبله و قطع صدای اصلی همان لحظه به خروجی تازه منتقل می‌شود، بدون قطع جلسه |
-| ۳ | ممکن بود ولوم یکی از خروجی‌ها بعد از دوبله صفر بماند | ولوم هر خروجی جدا ذخیره و برگردانده می‌شود، حتی بعد از جدا شدن هدفون وسط کار یا بسته شدن ناگهانی اپ |
-| ۴ | زیرنویس فارسی در PotPlayer و پخش‌کننده‌های دیگر به‌هم‌ریخته نمایش داده می‌شد | هر سطر راست‌به‌چپ با نشانه‌های جهت یونیکد و فایل با BOM یونیکد نوشته می‌شود |
-| ۵ | روی گوشی با زبان فارسی، زمان‌های زیرنویس با رقم فارسی نوشته می‌شدند و فایل خوانده نمی‌شد | زمان‌ها همیشه با رقم لاتین نوشته می‌شوند |
+| ۱ | با وجود روشن بودن «قطع صدای اصلی»، صدای اصلی و دوبله با هم پخش می‌شد | تغییر ولوم رسانه بعد از اعمال بررسی و در صورت لزوم یک بار دیگر تکرار می‌شود؛ خطای «مزاحم نشوید»، ولوم ثابت دستگاه یا محدودیت سازنده دیگر بی‌صدا نادیده گرفته نمی‌شود و پیام روشن نمایش داده می‌شود؛ اگر پخش‌کننده یا بلوتوث ولوم رسانه را برگرداند، قطع صدا خودکار دوباره اعمال می‌شود |
+| ۲ | تفاوت ولوم زنده با اسلایدر `originalLevel` روشن نبود | اسلایدر پیشرفته حالا «بلندی صدای اصلی در فایل m4a ذخیره‌شده» نام دارد و توضیح می‌دهد که فقط روی میکس فایل اثر دارد؛ زیر اسلایدر ولوم زنده هم توضیح جداگانه آمده است |
+| ۳ | دکمه‌های سخت‌افزاری ولوم روی صدای دوبله کار نمی‌کرد | داخل اپ `volumeControlStream` روی کانال دوبله (هشدار با بلندگو، مکالمه با هندزفری) تنظیم می‌شود؛ بیرون از اپ (یوتیوب، تلگرام، مرورگر) فشار دکمه از روی تغییر ولوم رسانه تشخیص داده می‌شود، به کانال دوبله منتقل می‌شود (با پنل ولوم سیستم) و صدای اصلی همان‌جا که تنظیم شده می‌ماند |
+| ۴ | ثانیه‌های پایانی دوبله در فایل m4a بریده می‌شد | دوبله‌ای که بعد از توقف ضبط پخش می‌شود مستقیم به انکودر می‌رسد؛ پایان ورودی با `audioStreamEnd` به مدل اعلام می‌شود و اپ تا گفته شدن جملهٔ آخر صبر می‌کند (حداکثر ۸ ثانیه) |
+| ۵ | احتمال قفل شدن `AacRecorder` هنگام بستن فایل | همهٔ حلقه‌ها سقف دارند: بافر ورودی `null` دیگر حلقهٔ بی‌نهایت نمی‌سازد، نبود پرچم EOS بعد از ۳ ثانیه رها می‌شود و انکودر خراب جلسه را قفل نمی‌کند |
+| ۶ | نشت ردیف MediaStore و ساخته شدن فایل ۰ بایتی | فایل اول بسته و فقط اگر سالم و غیرخالی باشد منتشر می‌شود؛ ضبط خالی یا خراب و ردیف‌های نیمه‌کاره حذف می‌شوند؛ نتیجهٔ تغییر نام بررسی می‌شود و اگر انجام نشد، فایل صوتی و زیرنویس با یک نام کنار هم می‌مانند |
+| ۷ | اجرای callbackهای مدل (`onAudio`، `onDubText`) بعد از بستن اتصال | `close()` حالا یک حصار است: تا خالی شدن صف رشتهٔ `gemini-live` صبر می‌کند و بعد از آن هیچ callbackی اجرا نمی‌شود؛ سرویس هم پیش از بستن، پذیرش callback را قطع می‌کند |
+| ۸ | `ACTION_START` وسط جلسه همه‌چیز را بی‌آنکه ببندد بازنویسی می‌کرد؛ `ACTION_STOP` در حالت انتظار اعلان دروغ «چیزی ذخیره نشد» می‌داد | شروع دوم نادیده گرفته می‌شود و جلسهٔ فعلی دست‌نخورده می‌ماند؛ توقف در حالت انتظار هیچ مسیر ذخیره‌ای اجرا نمی‌کند |
+| ۹ | با خطای 429 هر ۲ ثانیه دوباره وصل می‌شد؛ `goAway` جلوی اتصال سریع را می‌گرفت | سهمیه: صبر ۳۰ ثانیه، ۱، ۲ و ۴ دقیقه با رعایت `retryDelay` و توقف کامل بعد از ۴ بار؛ قطع شبکه: backoff نمایی تا ۳۰ ثانیه؛ `goAway` زمان‌سنج جدا دارد و قطع ناگهانی بعد از آن فوراً وصل می‌شود؛ setup ردشده (مدل نامعتبر) دیگر بی‌نهایت تکرار نمی‌شود |
+| ۱۰ | در اولین اجرا چند پنجرهٔ دسترسی با هم باز می‌شد و رفتن به تنظیمات Overlay بقیه را لغو می‌کرد | اجازه‌ها به ترتیب پرسیده می‌شوند: اعلان ← میکروفون ← نمایش روی برنامه‌ها ← ضبط صدا؛ بعد از برگشت از تنظیمات Overlay کار خودکار ادامه پیدا می‌کند |
+| ۱۱ | تداخل زمانی زیرنویس‌های ابتدای ویدئو بعد از کسر `offsetMs` | کیوهایی که با جبران تاخیر به صفر می‌رسیدند حالا پشت سر هم و با طول خوانا چیده می‌شوند؛ هیچ دو کیویی هم‌پوشانی ندارند |
+| ۱۲ | به‌هم‌ریختن جای حباب با چرخش صفحه | جای حباب به‌صورت نسبی (لبه + درصد ارتفاع) ذخیره و با هر چرخش از روی اندازهٔ واقعی پنجره دوباره چیده می‌شود |
+| ۱۳ | کدهای بلااستفاده | `DuckController.kt`، `overlay_bubble.xml`، `bubble_background*.xml` و `ic_app_mark.xml` حذف شدند |
+| ۱۴ | بیلد گیتهاب بدون سکرتهای کیستور با خطا متوقف میشد و هیچ APK امضاشدهای در Releases منتشر نمیشد؛ آیکون `OpenInNew` هم هشدار «منسوخ» میداد | کلید امضا حالا کاملاً خودکار است: اولین اجرا آن را میسازد و در ریلیز پیشنویس خصوصی `signing-key` نگه میدارد و همهٔ اجراهای بعدی همان را برمیدارند، پس APK امضاشده بدون هیچ تنظیمی منتشر میشود؛ کلید موقت ۱.۲.۰ خودکار تشخیص داده میشود و جلوی انتشار را نمیگیرد؛ آیکونها به نسخهٔ `AutoMirrored` رفتند |
 
-- **جزئیات رفع مشکل هندزفری:** در نسخهٔ ۱.۱.۰ دوبله روی کانال «هشدار» اندروید پخش می‌شد تا با صفر شدن ولوم رسانه ساکت نشود؛ اما اندروید کانال هشدار را همیشه هم به بلندگو و هم به هدفون می‌فرستد و داخل هدفون آن را تا سطح صدای رسانه پایین می‌آورد. حالا اپ هندزفری سیمی، هدفون، USB-C، بلوتوث و سمعک را تشخیص می‌دهد و دوبله را با `setPreferredDevice` فقط به همان دستگاه می‌فرستد. بلندی دوبله در هدفون با همان سطح ولوم رسانه‌ای که برای هدفون داشتی تنظیم می‌شود و با اسلایدر «صدای دوبله» قابل تغییر است.
-- **امضای APK تغییر نکرده است**؛ نسخهٔ ۱.۲.۰ روی نسخهٔ قبلی نصب می‌شود و تنظیمات و کلید API سر جایشان می‌مانند. versionCode: `10200`.
+### نکات به‌روزرسانی به ۱.۳.۰
 
-### قابلیت‌های نسخهٔ ۱.۱.۰ که همچنان هست
-
-- **قطع واقعی صدای اصلی ویدئو:** مشکل اصلی این بود که صدای اصلی با «ducking» کم یا قطع نمی‌شد و دوبله درست شنیده نمی‌شد. حالا دکمهٔ قطع، ولوم رسانهٔ گوشی را واقعاً صفر می‌کند و صدای دوبله روی یک کانال جدا پخش می‌شود تا همراه صدای اصلی ساکت نشود. با پایان دوبله، ولوم به حالت قبلی برمی‌گردد.
-- **فقط دو دکمهٔ کنترل صدا، مثل افزونهٔ کروم:** در بخش «خروجی‌ها» یک دکمه برای قطع/وصل صدای اصلی ویدئو و یک دکمه برای قطع/وصل صدای دوبله وجود دارد. هر دو وسط جلسه هم فوراً اثر می‌کنند.
-- **اسلایدر بلندی زیر هر دکمه:** زیر دکمهٔ صدای اصلی و دکمهٔ صدای دوبله یک اسلایدر بلندی هست تا کاربر صدا را به اندازهٔ دلخواه کم یا زیاد کند.
-- **حذف گزینه‌های گیج‌کننده:** سوئیچ‌های «پخش زندهٔ دوبله»، «کم‌کردن صدای اصلی هنگام دوبله»، «شروع دوبله همزمان با صدای اصلی»، «پایین نگه‌داشتن صدای اصلی در تمام جلسه» و اسلایدر «بلندی صدای دوبله» برداشته شد.
-- **تست کلید و اتصال:** در بخش کلید API دکمهٔ «تست کلید و اتصال» اضافه شد. نتیجه می‌گوید کلید سالم است یا نه، سهمیه پر است یا نه، مدل در دسترس است یا نه و اینترنت وصل است یا نه.
-- **اصلاح بیلد گیت‌هاب:** مرحلهٔ نصب Android SDK در ورک‌فلو دیگر بستهٔ منسوخ `tools` را نمی‌خواهد و فقط `platform-tools` نصب می‌شود.
+- **نصب روی ۱.۲.۰:** نسخهٔ ۱.۲.۰ با کلید موقتی امضا شده بود که ورک‌فلوی همان نسخه در هر اجرا می‌ساخت و دور می‌ریخت؛ آن کلید دیگر وجود ندارد، پس کاربران ۱.۲.۰ **فقط همین یک بار** برنامه را حذف و ۱.۳.۰ را نصب می‌کنند. از ۱.۳.۰ به بعد همهٔ آپدیت‌ها با کلید ثابت و بدون حذف برنامه نصب می‌شوند.
+- هیچ اجازهٔ تازه‌ای اضافه نشده است.
+- versionCode: `10300` (۱.۲.۰: `10200`)؛ نام بسته تغییر نکرده است. تنظیمات، کلید API و مدل انتخاب‌شده سر جایشان می‌مانند.
+- مدل پیش‌فرض همچنان `gemini-3.5-live-translate-preview` است (ترجمهٔ زنده با صدای خودِ گوینده). برای امتحان Gemini 4 Live آن را از «موتور دوبله ← مدل هوش مصنوعی زنده (Live)» انتخاب کن.
+- گرفتن فهرست مدل‌ها همان مقصد قبلی (`generativelanguage.googleapis.com`) را صدا می‌زند و توکن مصرف نمی‌کند.
 
 ### آموزش سریع
 
 1. APK را نصب کن (نصب از منابع نامشخص را روشن کن).
 2. اپ را باز کن، کلید API جِمینای را از [Google AI Studio](https://aistudio.google.com/apikey) بگیر و وارد کن، سپس با «تست کلید و اتصال» سالم بودنش را بررسی کن. کلید فقط روی همین گوشی و در حافظهٔ خصوصی اپ می‌ماند.
-3. زبان دوبله را انتخاب کن (پیش‌فرض فارسی، ۳۱ زبان).
+3. زبان دوبله را انتخاب کن (پیش‌فرض فارسی، ۳۱ زبان) و در صورت تمایل مدل Live را از فهرست عوض کن (پیش‌فرض ترجمهٔ زندهٔ 3.5، یا Gemini 4 Live، یا مدل دلخواه).
 4. **شروع دوبله** را بزن و اجازه‌ها را بده: **میکروفون** و **ضبط صدای دستگاه** («Start now»). برای دکمهٔ شناور هم **نمایش روی برنامه‌های دیگر** لازم است.
 5. در یوتیوب، تلگرام یا مرورگر ویدئو را پخش کن؛ دوبله همان لحظه پخش می‌شود. برای شنیدن دوبله بدون صدای اصلی، دکمهٔ «قطع صدای اصلی ویدئو» را بزن.
 6. برای پایان، دکمهٔ شناور، **پایان** در اعلان یا **پایان دوبله** در خود اپ را بزن.
@@ -68,19 +82,9 @@ Android 10+ (API 29) · فارسی / English · ساخته‌شده توسط [QW
 | نمایش روی برنامه‌های دیگر (اختیاری) | دکمهٔ شناور |
 | دسترسی اعلان‌ها (اختیاری) | خواندن نام ویدئو برای نام‌گذاری فایل‌ها |
 
-### قابلیت‌های نسخهٔ ۱.۰.۰
-
-- **دکمهٔ شناور حرفه‌ای** با حلقهٔ گرادیان، تایمر ضبط دوبله (دقیقه:ثانیه) و پنج میله که با بلندی واقعی صدای دوبله حرکت می‌کنند. بعد از پایان دوبله سرِ جایش می‌ماند و لمس طولانی آن را تا شروع بعدی حذف می‌کند.
-- **تنظیمات دکمه:** ماندن بعد از پایان، نمایش تایمر، کم‌رنگ شدن، جمع شدن در لبهٔ صفحه، جابه‌جایی خودکار به نزدیک‌ترین لبه، حالت هوشمند و اندازهٔ دکمه.
-- **شروع همزمان دوبله:** بافر کوتاه و تاخیر عمدی صفر است؛ در تنظیمات پیشرفته می‌توان تاخیر را دستی تنظیم کرد. سهم صدای اصلی در فایل خروجی هم قابل تنظیم است.
-- **مانیتور مصرف توکن API جِمینای:** مصرف امروز، ورودی/خروجی، توکن صوتی، سقف روزانه و باقی‌مانده، زمان بازنشانی، خطای سهمیهٔ ۴۲۹ با زمان تلاش مجدد و تاریخچهٔ روزهای قبل. گوگل API رسمی برای «باقی‌ماندهٔ سهمیه» ندارد، پس عدد تقریبی است و مرجع، داشبورد گوگل است.
-- **رابط کاربری دارک سورمه‌ای** با آیکون رسمی برنامه، سوییچ کامل فارسی/انگلیسی و اعلان «در حال ذخیره» که دیگر فریز نمی‌شود.
-- **نام فایل‌ها هم‌نام ویدئو** و **امضای ثابت** با کیستور اختصاصی (راهنما در ردمی) تا آپدیت‌ها روی نسخهٔ قبلی نصب شوند.
-- **کارت سازنده و کپی‌رایت** با لینک [github.com/QW-AI-Code](https://github.com/QW-AI-Code).
-
 ### محدودیت‌ها
 
-اندروید ۱۰ و بالاتر. تماس صوتی/تصویری (`VOICE_COMMUNICATION`) و اپ‌های DRM مثل نتفلیکس طبق تصمیم سیستم قابل ضبط نیستند. خروجی صوتی `m4a/AAC` است. قطع صدای اصلی از ولوم رسانهٔ گوشی استفاده می‌کند؛ هنگام دوبله ولوم رسانه را دستی تغییر ندهید. وصل و جدا کردن هندزفری وسط دوبله مشکلی ندارد.
+اندروید ۱۰ و بالاتر. تماس صوتی/تصویری (`VOICE_COMMUNICATION`) و اپ‌های DRM مثل نتفلیکس طبق تصمیم سیستم قابل ضبط نیستند. خروجی صوتی `m4a/AAC` است. قطع صدای اصلی از ولوم رسانهٔ گوشی استفاده می‌کند؛ هنگام دوبله دکمه‌های ولوم گوشی صدای دوبله را تغییر می‌دهند و ولوم صدای اصلی از داخل اپ تنظیم می‌شود. وصل و جدا کردن هندزفری وسط دوبله مشکلی ندارد.
 
 ### امنیت
 
@@ -96,37 +100,51 @@ Android 10+ (API 29) · فارسی / English · ساخته‌شده توسط [QW
 
 | File | For |
 |---|---|
-| `DobleParsi-1.2.0-universal.apk` | every Android 10+ phone, any ABI (arm64-v8a, armeabi-v7a, x86_64) |
+| `DobleParsi-1.3.0-universal.apk` | every Android 10+ phone, any ABI (arm64-v8a, armeabi-v7a, x86_64) |
 
 Only one APK is published, because the app ships no native libraries (`.so`) and ABI splits had nothing to strip. Checksums are in `SHA256SUMS.txt` of this release.
 
-### New in 1.2.0
+### New in 1.3.0
+
+- **Fully automatic release signing:** the first GitHub Actions run creates a signing key and keeps it in the private draft release `signing-key`, and every later run reuses it; no debug key, no throw-away key, nothing to set up. Before every release an **automatic check that it installs over the previous one** runs (`scripts/verify-upgrade.sh`).
+- **Gemini 4 Live (`gemini-4-live`) is in the model list.** It is a real-time dialogue model, not a translation model, so the app turns it into a simultaneous interpreter with a system instruction: it only speaks the translation of the video's speech in the chosen language, never answers, greets or comments. Barge-in is switched off (`NO_INTERRUPTION`) so the continuous speech of a video never cuts the dub off, and context window compression is on so long videos stay inside the session limit. Live translate models (`*-live-translate-*`) keep working as before with `translationConfig` and the speaker's own voice.
+- **Custom model IDs.** The model list has an "Enter a custom model…" entry; the ID is validated, kept in the list and can be removed with one tap.
+- **New Live models are added automatically.** When a key is entered and then every 6 hours the app reads Google's model list (`models.list`), keeps the models that support `bidiGenerateContent` and adds every new one to the list on its own, marked "New", newest generation first. A "Refresh list" button checks by hand, and the "Add new Live models automatically" switch turns it off. The check uses no tokens, and only a short SHA-256 fingerprint of the key is stored next to the result, never the key.
+- **The phone's volume keys control the dub**; the "Phone volume keys control the dub" switch turns it off.
+- **Automated tests:** 27 JVM unit tests (subtitle timing, PCM, ring buffer, model catalogue, reconnect policy, volume key detection, SRT/VTT format) run in GitHub Actions before the APK is built; a failing test stops the release.
+
+### Bugs fixed in 1.3.0
 
 | # | Problem | Fix |
 |---|---|---|
-| 1 | With earphones in, the dub came out of the phone speaker, and the earphones played the original and the dub together | With earphones the dub plays on a separate voice stream routed explicitly to the earphones **only**; nothing comes out of the phone speaker and the original is really muted in the earphones too |
-| 2 | Plugging earphones in or out mid-session brought the original back at full volume | The dub route and the original mute move to the new output instantly, without stopping the session |
-| 3 | One output could be left at volume 0 after dubbing | Every output's volume is saved and restored, even after earphones are unplugged mid-session or the app is killed |
-| 4 | Persian subtitles were scrambled in PotPlayer and other players | Right-to-left lines are written with Unicode direction marks and the file starts with a UTF-8 BOM |
-| 5 | On a phone set to Persian, subtitle timestamps were written with Persian digits and the file could not be read | Timestamps always use ASCII digits |
+| 1 | The original and the dub played together although "mute original" was on | Every media volume change is verified after it is applied and retried once; Do Not Disturb, fixed-volume devices and vendor restrictions are no longer swallowed silently but reported with a clear message; when a player or a Bluetooth device resets the media volume, the mute is re-applied automatically |
+| 2 | The live volume and the `originalLevel` slider were easy to confuse | The advanced slider is now "Original level in the saved m4a file" and says it only affects the saved mix; the live volume slider has its own explanation |
+| 3 | The phone's hardware volume keys did not change the dub | Inside the app `volumeControlStream` points at the dub's stream (alarm on the speaker, voice with earphones); outside the app (YouTube, Telegram, a browser) a key press is detected from the media volume change, moved to the dub's stream (with the system volume panel) and the original stays where you set it |
+| 4 | The last seconds of the dub were cut from the `.m4a` | Dub audio played after the capture stopped now goes straight into the encoder; the end of the input is sent to the model with `audioStreamEnd` and the app waits for its last sentence (8 s at most) |
+| 5 | `AacRecorder` could hang while closing the file | Every loop is bounded: a `null` input buffer no longer spins forever, a missing EOS flag is given up after 3 s, and a broken encoder can no longer lock the session |
+| 6 | MediaStore rows leaked and 0-byte files were published | The file is closed first and published only when it is complete and not empty; empty or broken recordings and half-created rows are deleted; the rename result is checked and, if it fails, audio and subtitles keep one common name |
+| 7 | Model callbacks (`onAudio`, `onDubText`) still ran after the connection was closed | `close()` is now a fence: it waits until the `gemini-live` thread has drained its queue and no callback runs after it; the service also stops accepting callbacks before closing |
+| 8 | `ACTION_START` during a session overwrote everything without stopping it; `ACTION_STOP` in standby posted a false "nothing saved" | A second start is ignored and the running session is left untouched; a stop in standby runs no save path |
+| 9 | HTTP 429 reconnected every 2 seconds; `goAway` blocked a fast reconnect | Quota: 30 s, 1, 2 and 4 minute pauses that honour `retryDelay`, then a full stop after 4 hits; network drops: exponential backoff up to 30 s; `goAway` has its own timer and a drop right after it reconnects at once; a rejected setup (invalid model) is no longer retried forever |
+| 10 | On first run several permission dialogs opened at once and the overlay settings screen cancelled the others | Permissions are asked one after another: notifications → microphone → display over other apps → audio capture; the start continues by itself when you come back from the overlay settings |
+| 11 | Opening subtitles overlapped after `offsetMs` was subtracted | Cues clamped to 0 by the delay compensation are now laid out one after another with a readable length; no two cues overlap |
+| 12 | The bubble jumped to the wrong place after rotating the screen | The bubble position is stored relative to the screen (edge + height fraction) and re-laid out from the real window size on every rotation |
+| 13 | Dead code | `DuckController.kt`, `overlay_bubble.xml`, `bubble_background*.xml` and `ic_app_mark.xml` were removed |
+| 14 | The GitHub build stopped with an error without the keystore secrets, so no signed APK reached Releases; the `OpenInNew` icon raised deprecation warnings | The signing key is now fully automatic: the first run creates it and keeps it in the private draft release `signing-key`, every later run reuses it, so a signed APK is published with no setup at all; the 1.2.0 throw-away key is recognised and no longer blocks a release; the icons use the `AutoMirrored` version |
 
-- **The earphone fix in detail:** in 1.1.0 the dub played on Android's alarm stream so that muting the media stream would not silence it, but Android always sends the alarm stream to the speaker *and* the headset and attenuates it inside the headset down to the media level. The app now detects wired earphones, headphones, USB-C, Bluetooth and hearing aids and sends the dub with `setPreferredDevice` to that device only. The dub loudness in the earphones follows the media level you had for them and can be changed with the *Dub voice* slider.
-- **The signing key is unchanged**, so 1.2.0 installs over the previous version and keeps your settings and API key. versionCode: `10200`.
+### Upgrading to 1.3.0
 
-### Still here from 1.1.0
-
-- **Real mute of the original video sound:** the original used to stay audible because audio-focus ducking was ignored by most players, so the dub could not be heard properly. The mute button now sets the phone's media volume to 0, and the dub plays on its own stream so it is not silenced together with the original. Your volume is restored when dubbing ends.
-- **Only two volume buttons, like the Chrome extension:** the Outputs section has one button to mute/unmute the original video sound and one to mute/unmute the dub voice. Both take effect instantly, even mid-session.
-- **A volume slider under each button:** the original video sound and the dub voice each have a slider so the level can be set exactly.
-- **Confusing options removed:** the "Play the dub live", "Duck original audio while dubbing", "Start the dub in sync with the original" and "Hold the original down for the whole session" switches and the dub volume slider are gone.
-- **Test the key and connection:** a new button in the API key section tells you whether the key works, the quota is exhausted, the model is available and the network is reachable.
-- **GitHub build fix:** the Android SDK setup step in the workflow no longer asks for the obsolete `tools` package and installs only `platform-tools`.
+- **Installing over 1.2.0:** version 1.2.0 was signed with a temporary key that its own workflow generated on every run and threw away; that key no longer exists, so users of 1.2.0 uninstall and install 1.3.0 **this one time**. From 1.3.0 on every update installs in place with the fixed key.
+- No new permission.
+- versionCode: `10300` (1.2.0: `10200`); the package name is unchanged. Settings, API key and selected model are kept.
+- The default model is still `gemini-3.5-live-translate-preview` (live translation in the speaker's own voice). To try Gemini 4 Live, pick it under "Dubbing engine → Live AI model".
+- Fetching the model list calls the same host as before (`generativelanguage.googleapis.com`) and uses no tokens.
 
 ### Quick start
 
 1. Install the APK (allow installs from unknown sources).
 2. Open the app, paste a Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey) and check it with "Test the key and connection". The key never leaves the device.
-3. Pick the dub language (Persian by default, 31 available).
+3. Pick the dub language (Persian by default, 31 available) and, if you like, another Live model from the list (live translate 3.5 by default, Gemini 4 Live, or a custom model).
 4. Hit **Start dubbing** and grant **microphone** + **device audio capture** ("Start now"); also **display over other apps** if you want the floating bubble.
 5. Play something in YouTube/Telegram/a browser. The dub plays in real time. To hear the dub without the original, tap "Mute original video sound".
 6. Stop from the bubble, the notification, or **Stop dubbing** in the app.
@@ -144,19 +162,9 @@ Only one APK is published, because the app ships no native libraries (`.so`) and
 | Display over other apps (optional) | floating bubble |
 | Notification listener (optional) | reads the media title to name files |
 
-### From 1.0.0
-
-- **Professional floating control** with a gradient ring, a dub timer (mm:ss) and five bars that move with the real dub loudness. It stays after a dub stops and a long press removes it until the next start.
-- **Bubble settings:** keep after a session, show the timer, idle fade, collapse into an edge tab, auto-move to the nearest edge, smart mode and bubble size.
-- **Synchronized start:** a short buffer and zero deliberate delay; the delay can be adjusted under Advanced, and so can the original's share in the saved file.
-- **Gemini API token monitor:** today's usage, input/output, audio tokens, daily budget and remaining, reset countdown, 429 quota errors with their retry delay and per-day history. Google publishes no endpoint for "remaining quota", so the figure is an estimate and Google's dashboard stays the authority.
-- **Navy dark UI** with the official app icon, a full Persian/English switch and a "Saving output…" notification that no longer freezes.
-- **Files named after the video** and **stable signing** with your own keystore (guide in the README) so updates install over the previous build.
-- **Developer & copyright card** linking to [github.com/QW-AI-Code](https://github.com/QW-AI-Code).
-
 ### Limits
 
-Android 10+. Voice/video calls (`VOICE_COMMUNICATION`) and DRM apps such as Netflix cannot be captured — an OS decision. Audio output is `m4a/AAC`. Muting the original uses the phone's media volume, so avoid changing the media volume by hand while dubbing. Plugging earphones in or out mid-session is fine.
+Android 10+. Voice/video calls (`VOICE_COMMUNICATION`) and DRM apps such as Netflix cannot be captured — an OS decision. Audio output is `m4a/AAC`. Muting the original uses the phone's media volume; while dubbing the volume keys change the dub and the original is set from inside the app. Plugging earphones in or out mid-session is fine.
 
 ### Security
 

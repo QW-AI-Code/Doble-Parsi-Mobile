@@ -1,5 +1,5 @@
 /*
- * Doble Parsi V1.2.0 - live AI dubbing for Android
+ * Doble Parsi V1.3.0 - live AI dubbing for Android
  * Crafted by QW-AI-Code
  *
  * Copyright (c) 2026 QW-AI-Code - https://github.com/QW-AI-Code
@@ -63,23 +63,20 @@ class CaptionTrack {
         cues.add(Cue(startMs, end, text))
     }
 
-    /** Final cues with delay compensation and no overlap. */
+    /**
+     * Final cues with delay compensation and no overlap.
+     *
+     * 1.3.0: cues spoken during the first [offsetMs] of the session are all clamped
+     * to 0 by the shift, so several of them started at the same instant. The old
+     * pass only trimmed the previous cue to `start + 200 ms`, which still ran past
+     * the next cue's start, and the opening subtitles overlapped in every player.
+     * Now each cue starts after the previous one ends; a cue that would have to
+     * shrink below a readable length pushes the next one later instead.
+     */
     @Synchronized
     fun finalize(offsetMs: Int): List<Cue> {
         flush(lastMs)
-        val shifted = cues.map { cue ->
-            val duration = maxOf(MIN_CUE_MS, cue.end - cue.start)
-            val start = maxOf(0L, cue.start - offsetMs)
-            Cue(start, start + duration, cue.text)
-        }.sortedBy { it.start }.toMutableList()
-
-        for (i in 0 until shifted.size - 1) {
-            if (shifted[i].end > shifted[i + 1].start) {
-                val end = maxOf(shifted[i].start + 200L, shifted[i + 1].start - 40L)
-                shifted[i] = shifted[i].copy(end = end)
-            }
-        }
-        return shifted
+        return CueTiming.arrange(cues, offsetMs.toLong())
     }
 
     private fun join(previous: String, next: String): String {
@@ -87,6 +84,58 @@ class CaptionTrack {
         if (previous.last().isWhitespace() || next.first().isWhitespace()) return previous + next
         if (NO_SPACE_BEFORE.containsMatchIn(next)) return previous + next
         return "$previous $next"
+    }
+}
+
+/** Pure timing pass shared by [CaptionTrack.finalize]; unit tested. */
+object CueTiming {
+
+    const val MIN_CUE_MS = 700L
+    const val MIN_VISIBLE_MS = 200L
+    const val GAP_MS = 40L
+
+    /**
+     * Shifts every cue back by [offsetMs] (the model's latency) and lays them out
+     * so that no two overlap:
+     *  - a cue whose start had to be clamped to 0 (spoken during the first
+     *    [offsetMs]) is placed right after the previous one with its full length,
+     *    because those cues really were spoken one after another;
+     *  - any other overlap trims the previous cue, and only when that would leave
+     *    it shorter than [MIN_VISIBLE_MS] is the next cue moved later instead.
+     */
+    fun arrange(source: List<Cue>, offsetMs: Long): List<Cue> {
+        val clamped = HashSet<Int>()
+        val shifted = source.mapIndexed { index, cue ->
+            val duration = maxOf(MIN_CUE_MS, cue.end - cue.start)
+            val raw = cue.start - offsetMs
+            if (raw < 0) clamped.add(index)
+            Triple(index, maxOf(0L, raw), Cue(maxOf(0L, raw), maxOf(0L, raw) + duration, cue.text))
+        }.sortedWith(compareBy<Triple<Int, Long, Cue>> { it.second }.thenBy { it.first })
+
+        val out = ArrayList<Cue>(shifted.size)
+        for (entry in shifted) {
+            var current = entry.third
+            val previous = out.lastOrNull()
+            if (previous != null && current.start < previous.end + GAP_MS) {
+                if (entry.first in clamped) {
+                    val duration = current.end - current.start
+                    val start = previous.end + GAP_MS
+                    current = Cue(start, start + duration, current.text)
+                } else {
+                    val trimmedEnd = current.start - GAP_MS
+                    if (trimmedEnd >= previous.start + MIN_VISIBLE_MS) {
+                        out[out.size - 1] = previous.copy(end = trimmedEnd)
+                    } else {
+                        val keptEnd = minOf(previous.end, previous.start + MIN_VISIBLE_MS)
+                        out[out.size - 1] = previous.copy(end = keptEnd)
+                        val start = keptEnd + GAP_MS
+                        current = Cue(start, maxOf(current.end, start + MIN_VISIBLE_MS), current.text)
+                    }
+                }
+            }
+            out.add(current)
+        }
+        return out
     }
 }
 

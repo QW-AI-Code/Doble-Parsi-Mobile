@@ -1,5 +1,5 @@
 /*
- * Doble Parsi V1.2.0 - live AI dubbing for Android
+ * Doble Parsi V1.3.0 - live AI dubbing for Android
  * Engineered by QW-AI-Code
  *
  * Copyright (c) 2026 QW-AI-Code - https://github.com/QW-AI-Code
@@ -25,7 +25,12 @@ data class Settings(
     val apiKey: String = "",
     val uiLang: String = "fa",
     val targetLang: String = "fa",
-    val translateModel: String = Languages.MODELS.first(),
+    /** Live model ID (built-in, discovered or typed in by the user), see [LiveModels]. */
+    val translateModel: String = LiveModels.TRANSLATE_DEFAULT,
+    /** Model IDs the user entered by hand; kept in the picker. */
+    val customModels: List<String> = emptyList(),
+    /** Check Google for new Live models on its own and add them to the picker. */
+    val autoModelUpdate: Boolean = true,
     /** Dub audible (false = dub muted). */
     val livePlayback: Boolean = true,
     /** Original video sound muted (media stream set to 0 while dubbing). */
@@ -34,6 +39,8 @@ data class Settings(
     val originalVolume: Float = -1f,
     /** Dub voice volume, 0..1. */
     val dubVolume: Float = 1f,
+    /** While dubbing, the phone's hardware volume keys change the dub, not the original. */
+    val volumeKeysDub: Boolean = true,
     val saveAudio: Boolean = true,
     val audioSource: String = "mix",
     val saveSubtitle: Boolean = true,
@@ -45,7 +52,11 @@ data class Settings(
     // -- dub timing / original level ---------------------------------------
     /** Extra delay added on purpose, 0 = exactly in sync with the original. */
     val dubSyncMs: Int = 0,
-    /** Level of the original audio inside the saved mix (0.02 .. 0.6). */
+    /**
+     * Level of the original audio inside the *saved .m4a mix* only (0.02 .. 0.6).
+     * It has nothing to do with what you hear live: that is [originalVolume] /
+     * [originalMuted], which drive the phone's media volume.
+     */
     val originalLevel: Float = 0.18f,
 
     // -- floating bubble ---------------------------------------------------
@@ -98,11 +109,15 @@ class SettingsStore private constructor(context: Context) {
             apiKey = prefs.getString("apiKey", d.apiKey).orEmpty(),
             uiLang = prefs.getString("uiLang", d.uiLang) ?: d.uiLang,
             targetLang = prefs.getString("targetLang", d.targetLang) ?: d.targetLang,
-            translateModel = prefs.getString("translateModel", d.translateModel) ?: d.translateModel,
+            translateModel = LiveModels.resolve(prefs.getString("translateModel", d.translateModel)),
+            customModels = prefs.getString("customModels", "").orEmpty()
+                .split('\n').mapNotNull { LiveModels.normalize(it) }.distinct(),
+            autoModelUpdate = prefs.getBoolean("autoModelUpdate", d.autoModelUpdate),
             livePlayback = prefs.getBoolean("livePlayback", d.livePlayback),
             originalMuted = prefs.getBoolean("originalMuted", d.originalMuted),
             originalVolume = prefs.getFloat("originalVolume", d.originalVolume),
             dubVolume = prefs.getFloat("dubVolume", d.dubVolume),
+            volumeKeysDub = prefs.getBoolean("volumeKeysDub", d.volumeKeysDub),
             saveAudio = prefs.getBoolean("saveAudio", d.saveAudio),
             audioSource = prefs.getString("audioSource", d.audioSource) ?: d.audioSource,
             saveSubtitle = prefs.getBoolean("saveSubtitle", d.saveSubtitle),
@@ -133,16 +148,20 @@ class SettingsStore private constructor(context: Context) {
     }
 
     fun update(transform: (Settings) -> Settings) {
-        val next = transform(_state.value)
+        val changed = transform(_state.value)
+        val next = changed.copy(translateModel = LiveModels.resolve(changed.translateModel))
         prefs.edit {
             putString("apiKey", next.apiKey)
             putString("uiLang", next.uiLang)
             putString("targetLang", next.targetLang)
-            putString("translateModel", next.translateModel)
+            putString("translateModel", LiveModels.resolve(next.translateModel))
+            putString("customModels", next.customModels.mapNotNull { LiveModels.normalize(it) }.distinct().joinToString("\n"))
+            putBoolean("autoModelUpdate", next.autoModelUpdate)
             putBoolean("livePlayback", next.livePlayback)
             putBoolean("originalMuted", next.originalMuted)
             putFloat("originalVolume", next.originalVolume)
             putFloat("dubVolume", next.dubVolume)
+            putBoolean("volumeKeysDub", next.volumeKeysDub)
             putBoolean("saveAudio", next.saveAudio)
             putString("audioSource", next.audioSource)
             putBoolean("saveSubtitle", next.saveSubtitle)

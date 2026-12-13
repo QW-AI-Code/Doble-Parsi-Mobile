@@ -1,5 +1,5 @@
 /*
- * Doble Parsi V1.2.0 - live AI dubbing for Android
+ * Doble Parsi V1.3.0 - live AI dubbing for Android
  * Source and releases: github.com/QW-AI-Code
  *
  * Copyright (c) 2026 QW-AI-Code - https://github.com/QW-AI-Code
@@ -33,7 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Copyright
-import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -114,7 +114,7 @@ fun AboutPanel() {
         ) {
             LinkPill(
                 label = str(R.string.about_open),
-                icon = Icons.Filled.OpenInNew,
+                icon = Icons.AutoMirrored.Filled.OpenInNew,
                 modifier = Modifier.weight(1f)
             ) { open(Credits.GITHUB_URL) }
             LinkPill(

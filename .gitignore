@@ -11,3 +11,10 @@ release.keystore
 keystore.properties
 *.jks
 *.keystore
+keystore.base64.txt
+old.keystore
+lineage.bin
+previous/
+signing.env
+signing.keystore
+.signing-upload/

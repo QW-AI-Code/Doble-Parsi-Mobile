@@ -3,7 +3,7 @@
     <!-- English -->
     <string name="app_name">Doble Parsi</string>
     <string name="app_tagline">AI live dubbing for any sound on your phone</string>
-    <string name="app_version">Version 1.2.0</string>
+    <string name="app_version">Version 1.3.0</string>
 
     <string name="section_key">Access key</string>
     <string name="section_engine">Dubbing engine</string>
@@ -15,7 +15,7 @@
     <string name="api_key_hint">AIza…</string>
     <string name="api_key_help">Get a key from Google AI Studio. It stays in this app\'s private storage on this device.</string>
     <string name="target_lang">Dub language</string>
-    <string name="model">Live translation model</string>
+    <string name="model">Live AI model</string>
     <string name="save_audio">Save output audio file</string>
     <string name="save_audio_hint">An m4a file named after the video, in Downloads.</string>
     <string name="save_subtitle">Save subtitles</string>
@@ -87,7 +87,7 @@
 
     <!-- Dub sync -->
     <string name="dub_sync">Deliberate dub delay</string>
-    <string name="original_level">Original level in the saved file</string>
+    <string name="original_level">Original level in the saved m4a file</string>
 
     <!-- Token monitor -->
     <string name="monitor_tokens">Show API token usage</string>
@@ -116,7 +116,7 @@
     <string name="section_about">Developer &amp; copyright</string>
     <string name="about_role">Developer of Doble Parsi · Android app and Chrome extension</string>
     <string name="about_rights">All rights reserved.</string>
-    <string name="about_license">Doble Parsi 1.2.0 · no telemetry, no relay server. Source and releases on the author\'s GitHub.</string>
+    <string name="about_license">Doble Parsi 1.3.0 · no telemetry, no relay server. Source and releases on the author\'s GitHub.</string>
     <string name="about_star">Star on GitHub</string>
     <string name="about_open">Open GitHub</string>
 
@@ -138,4 +138,36 @@
     <string name="original_volume">Original video volume</string>
     <string name="dub_volume">Dub voice volume</string>
     <string name="muted_short">Muted</string>
+
+    <!-- 1.3.0: Live models -->
+    <string name="model_kind_translate">Live translate · keeps the speaker\'s voice</string>
+    <string name="model_kind_interpret">Live dialogue model · simultaneous interpreter</string>
+    <string name="model_new">New</string>
+    <string name="model_custom">➕ Enter a custom model…</string>
+    <string name="model_custom_label">Live model ID</string>
+    <string name="model_custom_add">Add and select</string>
+    <string name="model_custom_cancel">Cancel</string>
+    <string name="model_custom_remove">Remove this custom model from the list</string>
+    <string name="model_custom_invalid">That is not a valid model ID. Use English letters, digits, dots, dashes and underscores only, e.g. gemini-4-live.</string>
+    <string name="model_refresh">Refresh list</string>
+    <string name="model_checking_short">Checking…</string>
+    <string name="model_checking">Fetching the Live model list from Google…</string>
+    <string name="model_checked">%1$d Live models found on this key; the list is up to date.</string>
+    <string name="model_new_found">New Live model added: %1$s</string>
+    <string name="model_check_failed">Could not fetch the model list from Google; using the app\'s built-in list.</string>
+    <string name="model_builtin">Showing the app\'s built-in model list.</string>
+    <string name="model_need_key">Enter your API key first to fetch the latest model list.</string>
+    <string name="model_auto_update">Add new Live models automatically</string>
+    <string name="model_auto_update_hint">Every few hours Google\'s Live model list is checked; any new model is added on its own and marked “New”. The check uses no tokens.</string>
+
+    <!-- 1.3.0: volume and errors -->
+    <string name="volume_keys_dub">Phone volume keys control the dub</string>
+    <string name="volume_keys_dub_hint">While dubbing, the hardware volume keys (in this app and in YouTube, Telegram or a browser) change the dub volume, and the original stays where you set it.</string>
+    <string name="original_volume_hint">Live volume of the video sound on the phone (media volume). It does not affect the saved file.</string>
+    <string name="original_level_hint">Only the share of the original inside the saved m4a mix; what you hear right now is set with “Original video volume” in the Output section.</string>
+    <string name="original_level_inactive">This slider only matters when “Save output audio file” is on and the file content is “Mix dub + original”.</string>
+    <string name="err_mic">Without the microphone permission Android does not allow capturing what is playing. Allow it and press Start dubbing again.</string>
+    <string name="err_mute_failed">Android refused to change the media volume (Do Not Disturb, a fixed-volume device or a vendor restriction), so the original may not be fully muted.</string>
+    <string name="err_setup">The selected model refused the session; pick another model. %1$s</string>
+    <string name="err_start">Dubbing could not start. %1$s</string>
 </resources>

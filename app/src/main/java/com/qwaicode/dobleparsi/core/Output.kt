@@ -1,5 +1,5 @@
 /*
- * Doble Parsi V1.2.0 - live AI dubbing for Android
+ * Doble Parsi V1.3.0 - live AI dubbing for Android
  * Made in the open by QW-AI-Code
  *
  * Copyright (c) 2026 QW-AI-Code - https://github.com/QW-AI-Code
@@ -99,25 +99,45 @@ object Output {
         return context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
     }
 
-    fun publish(context: Context, uri: Uri) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+    /**
+     * Makes a finished entry visible to other apps. Must only be called once the
+     * file descriptor is closed and the content is complete (1.3.0: 1.2.0 published
+     * while the muxer still held the file open, and published empty files too).
+     */
+    fun publish(context: Context, uri: Uri): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return true
         val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-        try {
-            context.contentResolver.update(uri, values, null, null)
+        return try {
+            context.contentResolver.update(uri, values, null, null) > 0
         } catch (_: Throwable) {
+            false
         }
+    }
+
+    /**
+     * Removes an entry that must not be kept (empty recording, broken file, failed
+     * write), so no 0-byte or half-written file is left in Download/Doble Parsi.
+     */
+    fun discard(context: Context, uri: Uri) {
+        runCatching { context.contentResolver.delete(uri, null, null) }
     }
 
     class PendingFile(val uri: Uri, val descriptor: ParcelFileDescriptor)
 
     /** Opens an .m4a target for the muxer. */
     fun createAudio(context: Context, sessionName: String): PendingFile? {
-        val uri = insert(context, sessionName, "$sessionName.m4a", "audio/mp4") ?: return null
+        val uri = runCatching { insert(context, sessionName, "$sessionName.m4a", "audio/mp4") }.getOrNull()
+            ?: return null
         val fd = try {
             context.contentResolver.openFileDescriptor(uri, "rw")
         } catch (_: Throwable) {
             null
-        } ?: return null
+        }
+        if (fd == null) {
+            // 1.3.0: the pending row used to be left behind here.
+            discard(context, uri)
+            return null
+        }
         return PendingFile(uri, fd)
     }
 
@@ -148,16 +168,25 @@ object Output {
     }
 
     fun writeText(context: Context, sessionName: String, fileName: String, mime: String, body: String): Uri? {
-        val uri = insert(context, sessionName, fileName, mime) ?: return null
-        try {
-            context.contentResolver.openOutputStream(uri, "w")?.use { stream ->
-                stream.write(body.toByteArray(Charsets.UTF_8))
-                stream.flush()
+        val uri = runCatching { insert(context, sessionName, fileName, mime) }.getOrNull() ?: return null
+        val written = try {
+            val stream = context.contentResolver.openOutputStream(uri, "w")
+            if (stream == null) {
+                false
+            } else {
+                stream.use {
+                    it.write(body.toByteArray(Charsets.UTF_8))
+                    it.flush()
+                }
+                true
             }
         } catch (_: Throwable) {
+            false
+        }
+        if (!written || !publish(context, uri)) {
+            discard(context, uri)
             return null
         }
-        publish(context, uri)
         return uri
     }
 }

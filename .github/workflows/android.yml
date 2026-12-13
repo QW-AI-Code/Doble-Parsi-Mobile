@@ -1,5 +1,12 @@
-# Doble Parsi V1.2.0 - release build
+# Doble Parsi V1.3.0 - release build
 # Copyright (c) 2026 QW-AI-Code - https://github.com/QW-AI-Code
+#
+# Signing is automatic, nothing to set up:
+#   - the first run creates ONE release signing key and keeps it in the private
+#     draft release "signing-key" (drafts are visible only to people with write
+#     access); every later run reuses it, so every update installs in place;
+#   - if you ever add the KEYSTORE_* repository secrets yourself, they are used instead;
+#   - before publishing, the new APK is compared with the previous release's APK.
 name: Build & release APK
 
 on:
@@ -8,16 +15,26 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      allow_signing_key_change:
+        description: "Publish even if the signing key differs from the previous release (users must uninstall once)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
+# One run at a time, so two runs can never create two different signing keys.
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
 env:
-  APP_VERSION: 1.2.0
+  APP_VERSION: 1.3.0
 
 jobs:
   build:
-    name: Doble Parsi V1.2.0 — release APK
+    name: Doble Parsi V1.3.0 — release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -34,48 +51,89 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           # the default "tools" package no longer exists in the SDK repository
-          packages: platform-tools
+          packages: platform-tools build-tools;35.0.0
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
 
-      # A stable signing key means updates install over the previous version.
-      # Add KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD as
-      # repository secrets (see README). Without them a throwaway key is used.
-      - name: Prepare signing key
+      # JVM unit tests first; a failing test stops everything.
+      - name: Run unit tests
+        run: gradle testReleaseUnitTest --no-daemon --stacktrace
+
+      - name: Upload unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DobleParsi-${{ env.APP_VERSION }}-unit-tests
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Pull requests (also from forks) are only compile-checked, never signed.
+      - name: Release compile check (pull request)
+        if: github.event_name == 'pull_request'
+        run: gradle assembleRelease -PdpVerifyOnly=true --no-daemon --stacktrace
+
+      # Automatic signing key: created once, kept in a private draft release and
+      # reused by every run (scripts/ci-signing-key.sh). Repository secrets win if set.
+      - name: Prepare the release signing key
+        id: keystore
+        if: github.event_name != 'pull_request'
         env:
+          GH_TOKEN: ${{ github.token }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
-            echo "Using the keystore from repository secrets."
-          else
-            keytool -genkeypair -v \
-              -keystore release.keystore \
-              -storetype PKCS12 \
-              -alias "${KEY_ALIAS:-dobleparsi}" \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "${KEYSTORE_PASSWORD:-dobleparsi}" \
-              -keypass "${KEY_PASSWORD:-dobleparsi}" \
-              -dname "CN=Doble Parsi, OU=QW-AI-Code, O=QW-AI-Code, C=IR"
-            echo "::warning::No KEYSTORE_BASE64 secret found, generated a throwaway key for this build."
-          fi
+          SECRET_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: bash scripts/ci-signing-key.sh
 
       # One universal APK on purpose: the app has no native libraries, so ABI
       # splits used to produce three byte-identical 41.8 MB files.
       - name: Build the release APK (universal, R8 + resource shrinking)
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'dobleparsi' }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'dobleparsi' }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'dobleparsi' }}
+        if: steps.keystore.outputs.signed == 'true'
+        # KEYSTORE_FILE / KEY_ALIAS and the key values come from the previous step
         run: gradle assembleRelease --no-daemon --stacktrace
 
+      # Optional key rotation: when 1.2.0 was signed with another key you still have,
+      # add OLD_KEYSTORE_BASE64 / OLD_KEYSTORE_PASSWORD / OLD_KEY_ALIAS / OLD_KEY_PASSWORD
+      # and the APK is re-signed with an APK Signature Scheme v3 rotation proof, so it
+      # installs over the old version although it is signed with the new key.
+      - name: Rotate from the previous signing key (optional)
+        if: steps.keystore.outputs.signed == 'true'
+        env:
+          OLD_KEYSTORE_BASE64: ${{ secrets.OLD_KEYSTORE_BASE64 }}
+          OLD_KEYSTORE_PASSWORD: ${{ secrets.OLD_KEYSTORE_PASSWORD }}
+          OLD_KEY_ALIAS: ${{ secrets.OLD_KEY_ALIAS }}
+          OLD_KEY_PASSWORD: ${{ secrets.OLD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$OLD_KEYSTORE_BASE64" ]; then
+            echo "No previous key configured; nothing to rotate."
+            exit 0
+          fi
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          echo "$OLD_KEYSTORE_BASE64" | base64 -d > old.keystore
+          apk=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          "$BT/apksigner" rotate --out lineage.bin \
+            --old-signer --ks old.keystore --ks-key-alias "$OLD_KEY_ALIAS" \
+              --ks-pass env:OLD_KEYSTORE_PASSWORD --key-pass env:OLD_KEY_PASSWORD \
+            --new-signer --ks release.keystore --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD
+          "$BT/apksigner" sign --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
+            --ks old.keystore --ks-key-alias "$OLD_KEY_ALIAS" \
+              --ks-pass env:OLD_KEYSTORE_PASSWORD --key-pass env:OLD_KEY_PASSWORD \
+            --next-signer --ks release.keystore --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --lineage lineage.bin --rotation-min-sdk-version 28 \
+            --out "$apk.rotated" "$apk"
+          mv "$apk.rotated" "$apk"
+          rm -f old.keystore
+          echo "Signed with a v3 rotation proof from the previous key."
+
       - name: Collect and name the APK
+        if: steps.keystore.outputs.signed == 'true'
         run: |
           set -e
           mkdir -p out
@@ -87,8 +145,61 @@ jobs:
           ls -la
           cat SHA256SUMS.txt
 
+      - name: Verify the APK signature
+        if: steps.keystore.outputs.signed == 'true'
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          for apk in out/*.apk; do
+            echo "── $apk"
+            "$BT/apksigner" verify --verbose --print-certs "$apk"
+          done
+
+      # The guarantee asked for: 1.3.0 must install over the version users have.
+      - name: Check the update installs over the previous release
+        if: steps.keystore.outputs.signed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALLOW_KEY_CHANGE: ${{ inputs.allow_signing_key_change }}
+          EXPECTED_CERT_SHA256: ${{ vars.EXPECTED_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          new="out/DobleParsi-${APP_VERSION}-universal.apk"
+          mkdir -p previous
+          tag=""
+          for candidate in $(gh release list --limit 30 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName'); do
+            if [ "$candidate" != "v${APP_VERSION}" ] && gh release download "$candidate" --pattern '*.apk' --dir previous --clobber 2>/dev/null; then
+              tag="$candidate"
+              break
+            fi
+          done
+          old=$(ls previous/*.apk 2>/dev/null | head -n 1 || true)
+          if [ -z "$old" ]; then
+            echo "No earlier release APK found; this is the first signed release."
+            bash scripts/verify-upgrade.sh --print "$new" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "Comparing with $tag: $(basename "$old")"
+          if bash scripts/verify-upgrade.sh "$old" "$new" | tee -a "$GITHUB_STEP_SUMMARY"; then
+            echo "Users of $tag can update without uninstalling." >> "$GITHUB_STEP_SUMMARY"
+          elif bash scripts/verify-upgrade.sh --throwaway "$old"; then
+            # 1.2.0 was built without secrets: its key was generated in that run and
+            # discarded, so no tool can sign an in-place update for it. Publishing
+            # stays allowed; users of that build reinstall once.
+            echo "::warning title=One-time reinstall::$tag was signed with the throw-away key the 1.2.0 workflow generated (no secrets were set). That key no longer exists, so users of $tag must uninstall once. Every release from now on installs in place."
+            echo "**$tag** was signed with the 1.2.0 throw-away key: users of it reinstall once; later releases update in place." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${ALLOW_KEY_CHANGE:-false}" = "true" ]; then
+            echo "::warning::The signing key differs from $tag. Published anyway on request: users of $tag must uninstall once."
+          else
+            echo "::error title=Update would not install::$tag is signed with another certificate. Sign with the same keystore, or add the old key as OLD_KEYSTORE_* secrets for a v3 rotation (README: Signed release APK)."
+            exit 1
+          fi
+          if [ -n "${EXPECTED_CERT_SHA256:-}" ]; then
+            bash scripts/verify-upgrade.sh --expect "$EXPECTED_CERT_SHA256" "$new"
+          fi
+
       # Proof for the "why were all three the same size" question: no .so at all.
       - name: Report size and native libraries
+        if: steps.keystore.outputs.signed == 'true'
         run: |
           apk="out/DobleParsi-${APP_VERSION}-universal.apk"
           echo "### APK report" >> "$GITHUB_STEP_SUMMARY"
@@ -99,19 +210,9 @@ jobs:
           native=$(unzip -l "$apk" | grep -c '\.so$' || true)
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "native libraries (.so) inside the APK: **${native}**" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$native" = "0" ]; then
-            echo "No native code, so per-ABI APKs would be identical to this one." >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Verify the APK signature
-        run: |
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -r | head -n 1)
-          for apk in out/*.apk; do
-            echo "── $apk"
-            "$APKSIGNER" verify --print-certs "$apk"
-          done
 
       - name: Upload APK artifacts
+        if: steps.keystore.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: DobleParsi-${{ env.APP_VERSION }}-apk
@@ -121,9 +222,13 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      # One clean, versioned release: Doble Parsi V1.2.0.
-      - name: Publish release Doble Parsi V1.2.0
-        if: github.event_name != 'pull_request'
+      - name: Remove the keystore from the runner
+        if: always()
+        run: rm -rf release.keystore old.keystore lineage.bin signing.env .signing-upload
+
+      # One clean, versioned release: Doble Parsi V1.3.0.
+      - name: Publish release Doble Parsi V1.3.0
+        if: steps.keystore.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VERSION }}

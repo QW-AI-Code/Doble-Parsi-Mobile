@@ -1,5 +1,5 @@
 /*
- * Doble Parsi V1.2.0 - live AI dubbing for Android
+ * Doble Parsi V1.3.0 - live AI dubbing for Android
  * Source and releases: github.com/QW-AI-Code
  *
  * Copyright (c) 2026 QW-AI-Code - https://github.com/QW-AI-Code
@@ -9,7 +9,9 @@ package com.qwaicode.dobleparsi.net
 
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.util.Base64
+import com.qwaicode.dobleparsi.core.LiveModels
 import com.qwaicode.dobleparsi.core.UsageSample
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -19,21 +21,43 @@ import okhttp3.WebSocketListener
 import okio.ByteString
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * Gemini Live (BidiGenerateContent) client for simultaneous dubbing —
+ * Gemini Live (BidiGenerateContent) client for simultaneous dubbing -
  * ported from src/live-client.js.
  *
  * In : PCM 16 bit mono 16 kHz.  Out: PCM 16 bit mono 24 kHz + transcripts.
  *
- * The gemini live translate model replicates the original speaker's voice by
- * itself and ignores speechConfig, so there is no voice picker.
+ * Two model families (1.3.0):
+ *  - live translate models: `translationConfig`, the speaker's own voice is replicated;
+ *  - real-time dialogue models such as gemini-4-live: a system instruction turns
+ *    them into a simultaneous interpreter, barge-in is switched off
+ *    (`NO_INTERRUPTION`) so the continuous speech of a video never cuts the dub,
+ *    and context window compression keeps long videos inside the session limit.
+ *
+ * Threading: every socket event is handled on the private "gemini-live" thread, and
+ * so is every [Listener] callback.
+ *
+ * 1.3.0 fixes:
+ *  - [close] is now a fence: it returns only after the gemini-live thread has
+ *    processed everything queued before it, and no callback runs after it. In
+ *    1.2.0 the close was merely posted, so queued onAudio/onDubText callbacks could
+ *    still fire while the service was resetting the player and finalising captions.
+ *  - HTTP 429 / RESOURCE_EXHAUSTED no longer reconnects every 2 s: quota errors
+ *    back off (30 s, 60 s, 120 s... honouring the server's retry hint) and stop
+ *    after a few hits; ordinary drops use exponential backoff.
+ *  - goAway uses its own timer. In 1.2.0 it set the shared reconnect flag, so a
+ *    socket that dropped right after a goAway waited for the goAway deadline.
+ *  - server-initiated closes are answered (onClosing), each socket is handled
+ *    once, and a setup the server rejects is reported instead of retried forever.
  */
 class GeminiLiveClient(
     private val apiKey: String,
-    private val model: String,
+    model: String,
     private val targetLanguageCode: String,
+    private val targetLanguageName: String,
     private val sourceTranscription: Boolean,
     private val dubTranscription: Boolean,
     private val listener: Listener
@@ -60,7 +84,11 @@ class GeminiLiveClient(
         const val INPUT_MIME = "audio/pcm;rate=16000"
         const val DEFAULT_OUTPUT_RATE = 24000
         const val MAX_PENDING_CHUNKS = 24
+        const val CLOSE_WAIT_MS = 1_500L
     }
+
+    private val model: String = LiveModels.resolve(model)
+    private val mode: LiveModels.Mode = LiveModels.mode(this.model)
 
     private val http = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
@@ -70,20 +98,31 @@ class GeminiLiveClient(
     private val thread = HandlerThread("gemini-live").apply { start() }
     private val handler = Handler(thread.looper)
 
+    /** Written by [close] on any thread, read everywhere. */
+    @Volatile private var closed = false
+
+    // Everything below is only touched on the gemini-live thread.
     private var socket: WebSocket? = null
     private var generation = 0
     private var ready = false
-    private var closed = false
-    private var reconnectScheduled = false
+    private var everReady = false
     private var resumptionHandle: String? = null
     private val pending = ArrayDeque<ByteArray>()
+    private var failures = 0
+    private var quotaHits = 0
+    private var gaveUp = false
 
-    fun connect() = handler.post { openSocket() }
+    private val reconnectTask = Runnable { reconnectNow() }
+    private val goAwayTask = Runnable { reconnectNow() }
 
-    private fun modelPath(): String = if (model.startsWith("models/")) model else "models/$model"
+    fun connect() {
+        handler.post { openSocket() }
+    }
+
+    private fun modelPath(): String = "models/$model"
 
     private fun openSocket() {
-        if (closed) return
+        if (closed || gaveUp) return
         val url = "$ENDPOINT?key=$apiKey"
         val request = Request.Builder().url(url).build()
         val currentGeneration = generation
@@ -92,7 +131,7 @@ class GeminiLiveClient(
 
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 handler.post {
-                    if (currentGeneration != generation || webSocket != socket) return@post
+                    if (closed || currentGeneration != generation || webSocket !== socket) return@post
                     sendSetup()
                 }
             }
@@ -102,49 +141,62 @@ class GeminiLiveClient(
             }
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-                handler.post { handleMessage(bytes.utf8(), webSocket, currentGeneration) }
+                val text = bytes.utf8()
+                handler.post { handleMessage(text, webSocket, currentGeneration) }
             }
 
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                handler.post {
-                    if (closed || currentGeneration != generation || webSocket != socket) return@post
-                    ready = false
-                    val httpCode = response?.code ?: 0
-                    val httpMessage = response?.message
-                    if (httpCode == 429) {
-                        val detail = if (httpMessage.isNullOrBlank()) t.message else httpMessage
-                        listener.onQuota(detail, 0L)
-                        listener.onError("err.quota", detail)
-                    } else {
-                        listener.onError("err.socket", t.message)
-                    }
-                    scheduleReconnect(2000)
-                }
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                // Answer the server's close frame, otherwise onClosed never comes.
+                runCatching { webSocket.close(1000, null) }
+                handler.post { socketGone(webSocket, currentGeneration, code, reason, 0) }
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                handler.post {
-                    if (closed || currentGeneration != generation || webSocket != socket) return@post
-                    ready = false
-                    if (code == 1000) return@post
-                    scheduleReconnect(1500)
-                }
+                handler.post { socketGone(webSocket, currentGeneration, code, reason, 0) }
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                val httpCode = response?.code ?: 0
+                val detail = response?.message?.takeIf { it.isNotBlank() } ?: t.message
+                handler.post { socketGone(webSocket, currentGeneration, -1, detail, httpCode) }
             }
         })
     }
 
     private fun sendSetup() {
-        val translation = JSONObject()
-            .put("targetLanguageCode", targetLanguageCode)
-            .put("echoTargetLanguage", true)
-
         val generationConfig = JSONObject()
             .put("responseModalities", JSONArray().put("AUDIO"))
-            .put("translationConfig", translation)
 
-        val setup = JSONObject()
-            .put("model", modelPath())
-            .put("generationConfig", generationConfig)
+        val setup = JSONObject().put("model", modelPath())
+
+        if (mode == LiveModels.Mode.TRANSLATE) {
+            generationConfig.put(
+                "translationConfig",
+                JSONObject()
+                    .put("targetLanguageCode", targetLanguageCode)
+                    .put("echoTargetLanguage", true)
+            )
+        } else {
+            val instruction = LiveProtocol.interpreterInstruction(targetLanguageName, targetLanguageCode)
+            setup.put(
+                "systemInstruction",
+                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", instruction)))
+            )
+            // A video never stops talking: do not let new speech cut the dub off.
+            setup.put(
+                "realtimeInputConfig",
+                JSONObject()
+                    .put("activityHandling", "NO_INTERRUPTION")
+                    .put(
+                        "automaticActivityDetection",
+                        JSONObject()
+                            .put("silenceDurationMs", 500)
+                            .put("prefixPaddingMs", 120)
+                    )
+            )
+            setup.put("contextWindowCompression", JSONObject().put("slidingWindow", JSONObject()))
+        }
+        setup.put("generationConfig", generationConfig)
 
         if (sourceTranscription) setup.put("inputAudioTranscription", JSONObject())
         if (dubTranscription) setup.put("outputAudioTranscription", JSONObject())
@@ -158,6 +210,7 @@ class GeminiLiveClient(
 
     /** Queue safe audio push; chunks sent before setupComplete are replayed after it. */
     fun sendAudio(pcm16: ByteArray) {
+        if (closed) return
         handler.post {
             if (closed) return@post
             if (!ready) {
@@ -166,6 +219,18 @@ class GeminiLiveClient(
                 return@post
             }
             sendAudioNow(pcm16)
+        }
+    }
+
+    /**
+     * Tells the model the input stream has ended, so it speaks out whatever it
+     * still holds instead of waiting for more audio (used when the user stops).
+     */
+    fun endAudio() {
+        if (closed) return
+        handler.post {
+            if (closed || !ready) return@post
+            sendJson(JSONObject().put("realtimeInput", JSONObject().put("audioStreamEnd", true)))
         }
     }
 
@@ -180,8 +245,11 @@ class GeminiLiveClient(
         socket?.send(payload.toString())
     }
 
+    private fun isCurrent(webSocket: WebSocket, currentGeneration: Int): Boolean =
+        !closed && currentGeneration == generation && webSocket === socket
+
     private fun handleMessage(text: String, webSocket: WebSocket, currentGeneration: Int) {
-        if (currentGeneration != generation || webSocket != socket) return
+        if (!isCurrent(webSocket, currentGeneration)) return
 
         val message = try {
             JSONObject(text)
@@ -200,14 +268,17 @@ class GeminiLiveClient(
             val detail = error.optString("message")
             val status = error.optString("status")
             val code = error.optInt("code")
-            if (code == 429 || status == "RESOURCE_EXHAUSTED" ||
-                detail.contains("RESOURCE_EXHAUSTED", ignoreCase = true) ||
-                detail.contains("quota", ignoreCase = true)
-            ) {
-                listener.onQuota(detail, retryDelayOf(error, detail))
-                listener.onError("err.quota", detail)
-            } else {
-                listener.onError("err.api", detail)
+            when {
+                LiveProtocol.isQuota(code, status, detail) -> {
+                    dropSocket()
+                    onQuotaHit(detail, retryDelayOf(error, detail))
+                }
+                !everReady -> {
+                    // The setup itself was refused (unknown model, bad field, bad key).
+                    dropSocket()
+                    giveUp("err.setup", detail)
+                }
+                else -> listener.onError("err.api", detail)
             }
             return
         }
@@ -222,11 +293,15 @@ class GeminiLiveClient(
         val goAway = message.optJSONObject("goAway") ?: message.optJSONObject("go_away")
         if (goAway != null) {
             val left = secondsToMs(goAway.optString("timeLeft").ifEmpty { goAway.optString("time_left") })
-            scheduleReconnect(maxOf(0L, (left ?: 0L) - 2000L))
+            handler.removeCallbacks(goAwayTask)
+            handler.postDelayed(goAwayTask, ReconnectPolicy.goAwayDelay(left))
         }
 
         if (message.has("setupComplete") || message.has("setup_complete")) {
             ready = true
+            everReady = true
+            failures = 0
+            quotaHits = 0
             listener.onReady()
             val queued = ArrayList(pending)
             pending.clear()
@@ -256,7 +331,7 @@ class GeminiLiveClient(
         val turn = content.optJSONObject("modelTurn") ?: content.optJSONObject("model_turn")
         val parts = turn?.optJSONArray("parts") ?: return
         for (i in 0 until parts.length()) {
-            if (currentGeneration != generation || webSocket != socket) return
+            if (!isCurrent(webSocket, currentGeneration)) return
             val part = parts.optJSONObject(i) ?: continue
             val inline = part.optJSONObject("inlineData") ?: part.optJSONObject("inline_data") ?: continue
             val data = inline.optString("data")
@@ -271,8 +346,68 @@ class GeminiLiveClient(
         }
     }
 
+    /**
+     * One socket went away (closed by the server, failed, or refused at the HTTP
+     * handshake). Handled once per socket: later events of the same socket see a
+     * different [socket] and are ignored.
+     */
+    private fun socketGone(webSocket: WebSocket, currentGeneration: Int, code: Int, reason: String?, httpCode: Int) {
+        if (!isCurrent(webSocket, currentGeneration)) return
+        val wasEverReady = everReady
+        socket = null
+        ready = false
+        generation += 1
+        // A drop right after a goAway reconnects now, not when the goAway timer fires.
+        handler.removeCallbacks(goAwayTask)
+
+        if (LiveProtocol.isQuota(httpCode, null, reason)) {
+            onQuotaHit(reason, 0L)
+            return
+        }
+        if (!wasEverReady && (LiveProtocol.isFatalClose(code) || httpCode == 400 || httpCode == 401 ||
+                httpCode == 403 || httpCode == 404)
+        ) {
+            giveUp("err.setup", reason)
+            return
+        }
+        failures += 1
+        listener.onError("err.socket", reason)
+        scheduleReconnect(ReconnectPolicy.backoff(failures))
+    }
+
+    private fun onQuotaHit(detail: String?, retryMs: Long) {
+        quotaHits += 1
+        listener.onQuota(detail, retryMs)
+        listener.onError("err.quota", detail)
+        val delay = ReconnectPolicy.quotaDelay(quotaHits, retryMs)
+        if (delay == null) {
+            gaveUp = true
+            handler.removeCallbacks(reconnectTask)
+            return
+        }
+        scheduleReconnect(delay)
+    }
+
+    private fun giveUp(code: String, detail: String?) {
+        gaveUp = true
+        handler.removeCallbacks(reconnectTask)
+        handler.removeCallbacks(goAwayTask)
+        pending.clear()
+        listener.onError(code, detail)
+    }
+
+    /** Closes the current socket on purpose; its late events are ignored. */
+    private fun dropSocket() {
+        val previous = socket
+        socket = null
+        ready = false
+        generation += 1
+        handler.removeCallbacks(goAwayTask)
+        runCatching { previous?.close(1000, "reconnect") }
+    }
+
     /** ai.google.dev/api/live#UsageMetadata */
-    private fun parseUsage(usage: org.json.JSONObject): UsageSample {
+    private fun parseUsage(usage: JSONObject): UsageSample {
         val prompt = usage.optInt("promptTokenCount", usage.optInt("prompt_token_count"))
         val response = maxOf(
             usage.optInt("responseTokenCount", usage.optInt("response_token_count")),
@@ -326,7 +461,7 @@ class GeminiLiveClient(
     }
 
     /** google.rpc.RetryInfo ("49s") or the retry hint inside the message text. */
-    private fun retryDelayOf(error: org.json.JSONObject, detail: String?): Long {
+    private fun retryDelayOf(error: JSONObject, detail: String?): Long {
         val details = error.optJSONArray("details")
         if (details != null) {
             for (i in 0 until details.length()) {
@@ -335,7 +470,7 @@ class GeminiLiveClient(
                 secondsToMs(delay)?.let { return it }
             }
         }
-        val match = Regex("retry in (\\d+(?:\\.\\d+)?)s").find(detail.orEmpty())
+        val match = Regex("retry in (\\d+(?:\\.\\d+)?)s", RegexOption.IGNORE_CASE).find(detail.orEmpty())
         return match?.groupValues?.get(1)?.toDoubleOrNull()?.let { (it * 1000).toLong() } ?: 0L
     }
 
@@ -350,40 +485,50 @@ class GeminiLiveClient(
     }
 
     private fun scheduleReconnect(delayMs: Long) {
-        if (closed || reconnectScheduled) return
-        reconnectScheduled = true
-        handler.postDelayed({
-            reconnectScheduled = false
-            reconnectNow()
-        }, maxOf(250L, delayMs))
+        if (closed || gaveUp) return
+        handler.removeCallbacks(reconnectTask)
+        handler.postDelayed(reconnectTask, maxOf(ReconnectPolicy.MIN_DELAY_MS, delayMs))
     }
 
     private fun reconnectNow() {
-        if (closed) return
+        if (closed || gaveUp) return
+        handler.removeCallbacks(reconnectTask)
+        handler.removeCallbacks(goAwayTask)
         val previous = socket
         socket = null
         ready = false
         generation += 1
-        try {
-            previous?.close(1000, "reconnect")
-        } catch (_: Throwable) {
-        }
+        runCatching { previous?.close(1000, "reconnect") }
         openSocket()
     }
 
+    /**
+     * Ends the session. Blocks (at most [CLOSE_WAIT_MS]) until the gemini-live
+     * thread has drained everything queued before this call; after it returns no
+     * [Listener] callback can run any more. Safe to call more than once and from
+     * any thread, including the gemini-live thread itself.
+     */
     fun close() {
-        handler.post {
-            closed = true
-            ready = false
-            generation += 1
+        if (closed) return
+        closed = true
+        val done = CountDownLatch(1)
+        val posted = handler.post {
             try {
-                socket?.close(1000, "session finished")
-            } catch (_: Throwable) {
+                ready = false
+                generation += 1
+                handler.removeCallbacks(reconnectTask)
+                handler.removeCallbacks(goAwayTask)
+                runCatching { socket?.close(1000, "session finished") }
+                socket = null
+                pending.clear()
+            } finally {
+                done.countDown()
             }
-            socket = null
-            pending.clear()
-            http.dispatcher.executorService.shutdown()
+            runCatching { http.dispatcher.executorService.shutdown() }
             thread.quitSafely()
+        }
+        if (posted && Looper.myLooper() != thread.looper) {
+            runCatching { done.await(CLOSE_WAIT_MS, TimeUnit.MILLISECONDS) }
         }
     }
 }

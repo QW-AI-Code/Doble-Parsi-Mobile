@@ -1,5 +1,5 @@
 /*
- * Doble Parsi V1.2.0 - live AI dubbing for Android
+ * Doble Parsi V1.3.0 - live AI dubbing for Android
  * Source and releases: github.com/QW-AI-Code
  *
  * Copyright (c) 2026 QW-AI-Code - https://github.com/QW-AI-Code
@@ -46,8 +46,11 @@ object Languages {
         DubLanguage("sw", "سواحیلی", "Swahili")
     )
 
-    /** Live translation models that replicate the original speaker's voice. */
-    val MODELS: List<String> = listOf("gemini-3.5-live-translate-preview")
+    /** Built-in Live models; the full, self-updating list lives in [LiveModels]. */
+    val MODELS: List<String> = LiveModels.BUILT_IN
+
+    /** English name, used in the interpreter instruction of dialogue models. */
+    fun english(code: String): String = ALL.firstOrNull { it.code == code }?.en ?: code
 
     fun label(code: String, uiLang: String): String {
         val item = ALL.firstOrNull { it.code == code } ?: return code

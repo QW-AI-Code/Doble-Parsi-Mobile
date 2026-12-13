@@ -1,5 +1,5 @@
 /*
- * Doble Parsi V1.2.0 - live AI dubbing for Android
+ * Doble Parsi V1.3.0 - live AI dubbing for Android
  * Crafted by QW-AI-Code
  *
  * Copyright (c) 2026 QW-AI-Code - https://github.com/QW-AI-Code
@@ -7,7 +7,9 @@
  */
 package com.qwaicode.dobleparsi.overlay
 
+import android.content.ComponentCallbacks
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
@@ -32,6 +34,11 @@ import kotlin.math.abs
  *
  * Every window/view call is marshalled to the main thread because the session
  * service drives this from its own worker thread.
+ *
+ * 1.3.0: the position is kept relative to the screen (edge + height fraction) and
+ * re-laid out on every rotation / window size change. In 1.2.0 the absolute x/y of
+ * the old orientation were kept, so after rotating the bubble ended up off screen,
+ * in the middle of the video, or with its edge tab on the wrong side.
  */
 class OverlayBubble(
     private val context: Context,
@@ -43,6 +50,9 @@ class OverlayBubble(
         const val PREFS = "doble_parsi_bubble"
         const val KEY_X = "x"
         const val KEY_Y = "y"
+        /** 1.3.0: orientation independent position. */
+        const val KEY_Y_FRACTION = "yFraction"
+        const val KEY_RIGHT = "dockRight"
         const val IDLE_DELAY_MS = 4_000L
         const val LONG_PRESS_MS = 550L
         const val DRAG_SLOP_DP = 10f
@@ -61,6 +71,21 @@ class OverlayBubble(
     private var lastMode: BubbleView.Mode = BubbleView.Mode.IDLE
 
     private val idleAction = Runnable { relax() }
+
+    /** Screen size the current layout was computed for. */
+    private var layoutWidth = 0
+    private var layoutHeight = 0
+
+    private val screenWatcher = object : ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) {
+            // Window metrics settle a frame after the configuration change.
+            ui.post { onScreenChanged() }
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun onLowMemory() = Unit
+    }
+    private var watchingScreen = false
 
     fun canShow(): Boolean = Settings.canDrawOverlays(context)
 
@@ -87,9 +112,21 @@ class OverlayBubble(
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = prefs.getInt(KEY_X, dp(EDGE_MARGIN_DP).toInt())
-            y = prefs.getInt(KEY_Y, (screenHeight() * 0.42f).toInt())
+            val screenW = screenWidth()
+            val screenH = screenHeight()
+            val size = (dp(66f) * settings.bubbleScale).toInt()
+            val margin = dp(EDGE_MARGIN_DP).toInt()
+            if (prefs.contains(KEY_Y_FRACTION)) {
+                val right = prefs.getBoolean(KEY_RIGHT, false)
+                x = if (right) screenW - size - margin else margin
+                y = (prefs.getFloat(KEY_Y_FRACTION, 0.42f) * screenH).toInt()
+            } else {
+                x = prefs.getInt(KEY_X, margin).coerceIn(0, maxOf(0, screenW - size))
+                y = prefs.getInt(KEY_Y, (screenH * 0.42f).toInt())
+            }
         }
+        layoutWidth = screenWidth()
+        layoutHeight = screenHeight()
         params = layout
 
         val bubble = BubbleView(context).apply {
@@ -104,6 +141,9 @@ class OverlayBubble(
         try {
             windowManager.addView(bubble, layout)
             view = bubble
+            layout.y = clampY(layout.y)
+            applyLayout()
+            watchScreen(true)
             wake()
         } catch (_: Throwable) {
             view = null
@@ -114,6 +154,7 @@ class OverlayBubble(
     fun hide() = onUi {
         val current = view ?: return@onUi
         ui.removeCallbacks(idleAction)
+        watchScreen(false)
         savePosition()
         view = null
         params = null
@@ -201,6 +242,47 @@ class OverlayBubble(
             screenWidth() - size - dp(EDGE_MARGIN_DP).toInt()
         }
         applyLayout()
+    }
+
+    // -- rotation / window size --------------------------------------------
+
+    private fun watchScreen(on: Boolean) {
+        if (on == watchingScreen) return
+        watchingScreen = on
+        runCatching {
+            if (on) context.registerComponentCallbacks(screenWatcher)
+            else context.unregisterComponentCallbacks(screenWatcher)
+        }
+    }
+
+    /**
+     * Rotation or a window size change: keep the bubble on the same edge, at the
+     * same relative height, fully on screen.
+     */
+    private fun onScreenChanged() {
+        val bubble = view ?: return
+        val layout = params ?: return
+        val oldWidth = if (layoutWidth > 0) layoutWidth else screenWidth()
+        val oldHeight = if (layoutHeight > 0) layoutHeight else screenHeight()
+        val width = screenWidth()
+        val height = screenHeight()
+        if (width == oldWidth && height == oldHeight) return
+
+        val size = if (bubble.width > 0) bubble.width else (dp(66f) * settings.bubbleScale).toInt()
+        val onRight = layout.x + size / 2 >= oldWidth / 2
+        val yFraction = (layout.y.toFloat() / oldHeight.coerceAtLeast(1)).coerceIn(0f, 1f)
+        layoutWidth = width
+        layoutHeight = height
+
+        bubble.dockedLeft = !onRight
+        layout.x = when {
+            bubble.collapsed -> if (onRight) width - (dp(20f) * settings.bubbleScale).toInt() else 0
+            onRight -> width - size - dp(EDGE_MARGIN_DP).toInt()
+            else -> dp(EDGE_MARGIN_DP).toInt()
+        }
+        layout.y = clampY((yFraction * height).toInt())
+        applyLayout()
+        savePosition()
     }
 
     // -- touch -------------------------------------------------------------
@@ -338,14 +420,36 @@ class OverlayBubble(
 
     private fun savePosition() {
         val layout = params ?: return
+        val width = screenWidth().coerceAtLeast(1)
+        val height = screenHeight().coerceAtLeast(1)
+        val size = view?.width?.takeIf { it > 0 } ?: (dp(66f) * settings.bubbleScale).toInt()
         runCatching {
-            prefs.edit().putInt(KEY_X, layout.x).putInt(KEY_Y, layout.y).apply()
+            prefs.edit()
+                .putInt(KEY_X, layout.x)
+                .putInt(KEY_Y, layout.y)
+                .putFloat(KEY_Y_FRACTION, (layout.y.toFloat() / height).coerceIn(0f, 1f))
+                .putBoolean(KEY_RIGHT, layout.x + size / 2 >= width / 2)
+                .apply()
         }
     }
 
-    private fun screenWidth(): Int = context.resources.displayMetrics.widthPixels
+    /**
+     * Real size of the screen the overlay lives on. A service context's
+     * displayMetrics can lag behind a rotation, the window metrics do not.
+     */
+    private fun screenWidth(): Int {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching { return windowManager.currentWindowMetrics.bounds.width() }
+        }
+        return context.resources.displayMetrics.widthPixels
+    }
 
-    private fun screenHeight(): Int = context.resources.displayMetrics.heightPixels
+    private fun screenHeight(): Int {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching { return windowManager.currentWindowMetrics.bounds.height() }
+        }
+        return context.resources.displayMetrics.heightPixels
+    }
 
     private fun dp(value: Float): Float = value * density
 

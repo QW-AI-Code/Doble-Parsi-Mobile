@@ -3,7 +3,7 @@
     <!-- Persian (default) -->
     <string name="app_name">دوبله پارسی</string>
     <string name="app_tagline">دوبلهٔ زندهٔ صدای گوشی با هوش مصنوعی</string>
-    <string name="app_version">نسخهٔ ۱.۲.۰</string>
+    <string name="app_version">نسخهٔ ۱.۳.۰</string>
 
     <string name="section_key">کلید دسترسی</string>
     <string name="section_engine">موتور دوبله</string>
@@ -15,7 +15,7 @@
     <string name="api_key_hint">AIza…</string>
     <string name="api_key_help">کلید را از Google AI Studio بگیر؛ فقط روی همین گوشی و در حافظهٔ خصوصی اپ ذخیره می‌شود.</string>
     <string name="target_lang">زبان دوبله</string>
-    <string name="model">مدل ترجمهٔ زنده</string>
+    <string name="model">مدل هوش مصنوعی زنده (Live)</string>
     <string name="save_audio">ذخیرهٔ فایل صوتی خروجی</string>
     <string name="save_audio_hint">فایل m4a هم‌نام ویدئو در پوشهٔ دانلود.</string>
     <string name="save_subtitle">ذخیرهٔ زیرنویس</string>
@@ -87,7 +87,7 @@
 
     <!-- همگام‌سازی دوبله -->
     <string name="dub_sync">تاخیر عمدی دوبله</string>
-    <string name="original_level">بلندی صدای اصلی در فایل خروجی</string>
+    <string name="original_level">بلندی صدای اصلی در فایل m4a ذخیره‌شده</string>
 
     <!-- مانیتور توکن -->
     <string name="monitor_tokens">نمایش مصرف توکن API</string>
@@ -116,7 +116,7 @@
     <string name="section_about">سازنده و کپی‌رایت</string>
     <string name="about_role">توسعه‌دهندهٔ دوبله پارسی · اپ اندروید و افزونهٔ کروم</string>
     <string name="about_rights">همهٔ حقوق محفوظ است.</string>
-    <string name="about_license">دوبله پارسی نسخهٔ ۱.۲.۰ · بدون تلمتری، بدون سرور واسط. کدها و ریلیزها در گیت‌هاب سازنده.</string>
+    <string name="about_license">دوبله پارسی نسخهٔ ۱.۳.۰ · بدون تلمتری، بدون سرور واسط. کدها و ریلیزها در گیت‌هاب سازنده.</string>
     <string name="about_star">ستاره در گیت‌هاب</string>
     <string name="about_open">صفحهٔ گیت‌هاب</string>
 
@@ -138,4 +138,36 @@
     <string name="original_volume">بلندی صدای اصلی ویدئو</string>
     <string name="dub_volume">بلندی صدای دوبله</string>
     <string name="muted_short">قطع</string>
+
+    <!-- 1.3.0: مدل‌های زنده -->
+    <string name="model_kind_translate">ترجمهٔ زنده · تقلید صدای گوینده</string>
+    <string name="model_kind_interpret">مدل گفت‌وگوی زنده · مترجم همزمان</string>
+    <string name="model_new">جدید</string>
+    <string name="model_custom">➕ وارد کردن مدل دلخواه…</string>
+    <string name="model_custom_label">شناسهٔ مدل Live</string>
+    <string name="model_custom_add">افزودن و انتخاب</string>
+    <string name="model_custom_cancel">انصراف</string>
+    <string name="model_custom_remove">حذف این مدل دلخواه از فهرست</string>
+    <string name="model_custom_invalid">شناسهٔ مدل معتبر نیست. فقط حروف انگلیسی، عدد، نقطه، خط تیره و زیرخط مجاز است؛ مثلاً gemini-4-live.</string>
+    <string name="model_refresh">به‌روزرسانی فهرست</string>
+    <string name="model_checking_short">در حال بررسی…</string>
+    <string name="model_checking">در حال گرفتن فهرست مدل‌های Live از گوگل…</string>
+    <string name="model_checked">%1$d مدل Live روی این کلید پیدا شد و فهرست به‌روز است.</string>
+    <string name="model_new_found">مدل Live تازه اضافه شد: %1$s</string>
+    <string name="model_check_failed">فهرست مدل‌ها از گوگل گرفته نشد؛ فهرست داخلی برنامه استفاده می‌شود.</string>
+    <string name="model_builtin">فهرست داخلی برنامه نمایش داده می‌شود.</string>
+    <string name="model_need_key">برای گرفتن فهرست تازهٔ مدل‌ها، اول کلید API را وارد کن.</string>
+    <string name="model_auto_update">افزودن خودکار مدل‌های Live جدید</string>
+    <string name="model_auto_update_hint">هر چند ساعت یک بار فهرست مدل‌های Live گوگل بررسی می‌شود و هر مدل تازه خودش به فهرست اضافه و با برچسب «جدید» مشخص می‌شود. این بررسی توکن مصرف نمی‌کند.</string>
+
+    <!-- 1.3.0: ولوم و خطاها -->
+    <string name="volume_keys_dub">دکمه‌های ولوم گوشی، صدای دوبله را کم و زیاد کنند</string>
+    <string name="volume_keys_dub_hint">هنگام دوبله، دکمه‌های سخت‌افزاری ولوم (داخل برنامه و داخل یوتیوب، تلگرام یا مرورگر) بلندی دوبله را تغییر می‌دهند و صدای اصلی همان‌جا که تنظیم کرده‌ای می‌ماند.</string>
+    <string name="original_volume_hint">ولوم زندهٔ صدای ویدئو روی گوشی (ولوم رسانه). روی فایل ذخیره‌شده اثری ندارد.</string>
+    <string name="original_level_hint">فقط سهم صدای اصلی در میکس فایل m4a ذخیره‌شده است؛ صدایی که الان می‌شنوی با «بلندی صدای اصلی ویدئو» در بخش خروجی‌ها تنظیم می‌شود.</string>
+    <string name="original_level_inactive">این اسلایدر فقط وقتی اثر دارد که «ذخیرهٔ فایل صوتی» روشن و محتوای فایل «میکس دوبله و صدای اصلی» باشد.</string>
+    <string name="err_mic">بدون اجازهٔ میکروفون، اندروید اجازهٔ گرفتن صدای درحال‌پخش را نمی‌دهد. اجازه را بده و دوباره «شروع دوبله» را بزن.</string>
+    <string name="err_mute_failed">اندروید اجازهٔ تغییر ولوم رسانه را نداد (حالت «مزاحم نشوید»، ولوم ثابت دستگاه یا محدودیت سازنده)؛ ممکن است صدای اصلی کامل قطع نشود.</string>
+    <string name="err_setup">مدل انتخاب‌شده جلسه را نپذیرفت؛ مدل دیگری انتخاب کن. %1$s</string>
+    <string name="err_start">شروع دوبله ممکن نشد. %1$s</string>
 </resources>

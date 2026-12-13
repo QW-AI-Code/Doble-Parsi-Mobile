@@ -1,5 +1,5 @@
 /*
- * Doble Parsi V1.2.0 - live AI dubbing for Android
+ * Doble Parsi V1.3.0 - live AI dubbing for Android
  * @QW-AI-Code on GitHub
  *
  * Copyright (c) 2026 QW-AI-Code - https://github.com/QW-AI-Code
@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.sp
 import com.qwaicode.dobleparsi.R
 import com.qwaicode.dobleparsi.core.Languages
 import com.qwaicode.dobleparsi.core.Loc
+import com.qwaicode.dobleparsi.core.ModelCatalog
 import com.qwaicode.dobleparsi.core.Settings
 import com.qwaicode.dobleparsi.core.UsageSnapshot
 import com.qwaicode.dobleparsi.net.ApiCheck
@@ -97,7 +98,7 @@ import com.qwaicode.dobleparsi.service.DubUiState
 import com.qwaicode.dobleparsi.service.Phase
 
 /**
- * Doble Parsi 1.1.0 — main screen.
+ * Doble Parsi 1.3.0 — main screen (layout introduced in 1.1.0).
  *
  * Rebuilt from scratch for 1.1.0: navy dark, brand gradient pulled from the app
  * icon, card based layout, and an explicit colour on every single piece of text so
@@ -108,13 +109,16 @@ fun DubScreen(
     settings: Settings,
     state: DubUiState,
     usage: UsageSnapshot,
+    catalog: ModelCatalog,
     needsNotificationAccess: Boolean,
     onSettingsChange: ((Settings) -> Settings) -> Unit,
     onToggleUiLang: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
-    onClearUsage: () -> Unit
+    onClearUsage: () -> Unit,
+    onRefreshModels: () -> Unit,
+    onModelsSeen: () -> Unit
 ) {
     val running = state.phase != Phase.IDLE
     val scroll = rememberScrollState()
@@ -152,11 +156,24 @@ fun DubScreen(
             Panel(title = str(R.string.section_engine), icon = Icons.Filled.Translate) {
                 LanguagePicker(settings, running, onSettingsChange)
                 Spacer(Modifier.height(10.dp))
-                Chip(label = str(R.string.model), value = settings.translateModel)
+                ModelPicker(
+                    settings = settings,
+                    running = running,
+                    catalog = catalog,
+                    onSettingsChange = onSettingsChange,
+                    onRefresh = onRefreshModels,
+                    onSeen = onModelsSeen
+                )
             }
 
             Panel(title = str(R.string.section_outputs), icon = Icons.Filled.Bolt) {
                 MuteButtons(settings, onSettingsChange)
+                RowDivider()
+                SwitchRow(
+                    title = str(R.string.volume_keys_dub),
+                    hint = str(R.string.volume_keys_dub_hint),
+                    checked = settings.volumeKeysDub
+                ) { value -> onSettingsChange { it.copy(volumeKeysDub = value) } }
                 RowDivider()
                 SwitchRow(
                     title = str(R.string.save_audio),
@@ -431,34 +448,6 @@ internal fun RowDivider() {
 }
 
 @Composable
-private fun Chip(label: String, value: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(DP.Field)
-            .border(1.dp, DP.BorderSoft, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 9.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = DP.TextMuted
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall,
-            color = DP.TextSecondary,
-            modifier = Modifier.weight(1f),
-            textAlign = TextAlign.End,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
 private fun ApiKeyField(
     settings: Settings,
     running: Boolean,
@@ -649,6 +638,14 @@ private fun AdvancedPanel(settings: Settings, onSettingsChange: ((Settings) -> S
                     position = settings.originalLevel,
                     range = 0.02f..0.6f
                 ) { value -> onSettingsChange { it.copy(originalLevel = value) } }
+                Text(
+                    text = str(
+                        if (settings.saveAudio && settings.audioSource == "mix") R.string.original_level_hint
+                        else R.string.original_level_inactive
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = DP.TextMuted
+                )
 
                 SliderRow(
                     label = str(R.string.subtitle_offset),
@@ -901,6 +898,12 @@ private fun ErrorBanner(code: String, detail: String?) {
         "err.capture" -> str(R.string.perm_capture)
         "err.socket" -> str(R.string.err_socket)
         "err.quota" -> str(R.string.err_quota)
+        "err.mic" -> str(R.string.err_mic)
+        "err.muteFailed" -> str(R.string.err_mute_failed)
+        "err.model" -> str(R.string.model_custom_invalid)
+        "err.setup" -> LocalStrings.current.format(R.string.err_setup, detail ?: "")
+        "err.start" -> LocalStrings.current.format(R.string.err_start, detail ?: "")
+        "err.api" -> detail ?: str(R.string.err_socket)
         else -> detail ?: code
     }
     Box(
@@ -943,6 +946,11 @@ private fun MuteButtons(settings: Settings, onSettingsChange: ((Settings) -> Set
             position = originalShown,
             range = 0f..1f
         ) { value -> onSettingsChange { it.copy(originalVolume = value, originalMuted = false) } }
+        Text(
+            text = str(R.string.original_volume_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = DP.TextMuted
+        )
         MuteButton(
             label = str(if (dubMuted) R.string.unmute_dub else R.string.mute_dub),
             muted = dubMuted
@@ -1032,3 +1040,4 @@ private fun systemMusicFraction(context: android.content.Context): Float {
     val max = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
     return audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() / max
 }
+
